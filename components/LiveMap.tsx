@@ -128,9 +128,13 @@ export default function LiveMap({
       }
       /* пин уехал за экран — подпись без него висит в воздухе и врёт */
       const own = circles.get(el);
-      if (view && own && (own.left > view.right || own.right < view.left || own.top > view.bottom || own.bottom < view.top)) {
-        chip.classList.add('nm-off');
-        continue;
+      if (view && own) {
+        const cx = own.left + own.width / 2;
+        const cy = own.top + own.height / 2;
+        if (cx < view.left || cx > view.right || cy < view.top || cy > view.bottom) {
+          chip.classList.add('nm-off');
+          continue;
+        }
       }
       const others = [...circles.entries()].filter(([o]) => o !== el).map(([, r]) => r);
       let best: { side: string; score: number; rect: DOMRect; cut: boolean; overPin: number } | null = null;
