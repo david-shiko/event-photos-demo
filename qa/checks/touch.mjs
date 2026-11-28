@@ -397,6 +397,78 @@ export default [
     },
   },
   {
+    name: 'стопка: названия в столбик под пином',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => !!document.querySelector('.lstack'), 45000, 'стопка');
+      /* в общем плане города под стопкой нет места: подходим ближе, как человек */
+      for (let i = 0; i < 2; i++) {
+        await h.click(h.page, '.maplibregl-ctrl-zoom-in');
+        await sleep(1200);
+      }
+      const lists = await h.page.evaluate(() =>
+        [...document.querySelectorAll('.lstack')]
+          .map((el) => {
+            const chip = el.querySelector('.nm');
+            const rows = [...chip.querySelectorAll('i')].map((i) => (i.textContent ?? '').trim());
+            const c = chip.getBoundingClientRect();
+            const p = el.getBoundingClientRect();
+            return {
+              off: chip.classList.contains('nm-off'),
+              rows,
+              gap: Math.round(c.top - p.bottom),
+              w: Math.round(c.width),
+            };
+          })
+          .filter((c) => !c.off),
+      );
+      h.ok(lists.length > 0, 'ни под одной стопкой нет столбика названий');
+      const one = lists.find((c) => c.rows.filter((r) => !/^ещё /.test(r)).length >= 2) ?? lists[0];
+      h.ok(one.rows.length >= 2, `под стопкой одна строка: ${one.rows.join(' | ')}`);
+      h.ok(one.rows.length <= 21, `строк ${one.rows.length}: предел двадцать плюс «ещё»`);
+      h.ok(
+        one.rows.every((r) => r.length > 1),
+        `пустая строка в столбике: ${JSON.stringify(one.rows)}`,
+      );
+      h.ok(one.gap >= -1 && one.gap <= 4, `столбик в ${one.gap} px от стопки, ждали вплотную`);
+      h.ok(one.w <= 162, `столбик шириной ${one.w} px — расползся по карте`);
+    },
+  },
+  {
+    name: 'стопки: раскладываются прямо в жесте',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => document.querySelectorAll('.lpin, .lstack').length > 0, 45000, 'пины');
+      await sleep(900);
+      const spot = await wideSpot(h.page);
+      h.ok(!!spot, 'на карте нет свободного места');
+      const sig = () =>
+        h.page.evaluate(() => {
+          const marks = [...document.querySelectorAll('.lpin, .lstack')];
+          const w = Math.round(marks[0]?.querySelector('.pc')?.getBoundingClientRect().width ?? 0);
+          return marks.map((el) => (el.classList.contains('lstack') ? 'S' + el.querySelector('b')?.textContent : 'P')).join(',') + '|' + w;
+        });
+      const before = await sig();
+      const cdp = await h.page.context().newCDPSession(h.page);
+      const pts = (d) => [
+        { x: Math.round(spot.x - d / 2), y: spot.y, id: 1 },
+        { x: Math.round(spot.x + d / 2), y: spot.y, id: 2 },
+      ];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(60) });
+      const during = [];
+      for (let i = 1; i <= 6; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(60 + i * 55) });
+        await sleep(240);
+        during.push(await sig());
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach();
+      await sleep(700);
+      const changed = during.filter((x) => x !== before).length;
+      h.ok(changed >= 2, `пока пальцы на карте, ничего не пересчиталось: ${before} → ${during.join(' / ')}`);
+    },
+  },
+  {
     name: 'форма вечера: назад ведёт на карту',
     run: async (h) => {
       await h.go('/');
@@ -408,7 +480,8 @@ export default [
       await h.click(h.page, '.sheet .solo');
       await h.waitFor(() => /\/new\//.test(location.pathname), 8000, 'форма вечера');
       await h.click(h.page, '.top .rb');
-      await sleep(900);
+      /* карта после возврата поднимается не мгновенно: ждём пины, а не фиксированную паузу */
+      await h.waitFor(() => document.querySelectorAll('.lpin, .lstack').length > 0, 30000, 'пины после возврата');
       const s = await h.page.evaluate(() => ({ path: location.pathname, pins: document.querySelectorAll('.lpin, .lstack').length }));
       h.ok(!/\/new\/|\/photographer\//.test(s.path), `назад увели не туда: ${s.path}`);
       h.ok(s.pins > 0, 'назад привёл не на карту: пинов нет');

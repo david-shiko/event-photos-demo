@@ -86,6 +86,41 @@ await waitFor(page, () => !!document.querySelector('.sheet'), 8000, 'лист с
 await sleep(500);
 await page.screenshot({ path: `${OUT}/04-create-sheet-390.png` });
 
+/* близкий план: под стопками встаёт столбик названий */
+await page.goto(site.url + '/', { waitUntil: 'domcontentloaded' });
+await pins(page);
+await sleep(1200);
+for (let i = 0; i < 1; i++) {
+  await page.mouse.click((await page.evaluate(() => {
+    const r = document.querySelector('.maplibregl-ctrl-zoom-in').getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  })).x, (await page.evaluate(() => {
+    const r = document.querySelector('.maplibregl-ctrl-zoom-in').getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  })).y);
+  await sleep(1400);
+}
+await page.screenshot({ path: `${OUT}/07-stacks-390.png` });
+
+/* промежуток из двух дней: окно на 13–14 июля */
+await page.goto(site.url + '/', { waitUntil: 'domcontentloaded' });
+await pins(page);
+await sleep(1000);
+const day13 = await page.evaluate(() => {
+  const r = document.querySelectorAll('.days button')[3].getBoundingClientRect();
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+});
+const day14 = await page.evaluate(() => {
+  const r = document.querySelectorAll('.days button')[4].getBoundingClientRect();
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+});
+await page.mouse.move(day13.x, day13.y);
+await page.mouse.down();
+await page.mouse.move(day14.x, day14.y, { steps: 8 });
+await page.mouse.up();
+await sleep(1000);
+await page.screenshot({ path: `${OUT}/08-range-390.png` });
+
 /* форма вечера: настройки вместо строк-утверждений */
 await page.goto(site.url + '/new/?at=55.75289,37.63512&near=ЦСИ Винзавод', { waitUntil: 'domcontentloaded' });
 await waitFor(page, () => !!document.querySelector('.segm'), 20000, 'настройки');

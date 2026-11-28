@@ -40,6 +40,8 @@ const PIN = (zoom: number) =>
 const BUSY = 'a, button, .maplibregl-ctrl, .maplibregl-marker';
 /* название под пином режем по символам: длинный заголовок расползается по карте */
 const MAP_NAME = 40;
+/* стопка подписывается списком вечеров: двадцать строк — предел, дальше «ещё N» */
+const STACK_NAMES = 20;
 const mapName = (s: string) => (s.length > MAP_NAME ? `${s.slice(0, MAP_NAME - 1).trimEnd()}…` : s);
 
 type Group = { items: MapEvent[]; lat: number; lng: number };
@@ -85,6 +87,8 @@ export default function LiveMap({
   const initial = useRef(events);
   const observer = useRef<ResizeObserver | null>(null);
   const startZoom = useRef(13);
+  /* названия вечеров стопки: подпись пересобирается, когда место кончается */
+  const stackNames = useRef(new Map<HTMLElement, string[]>());
   /* выбранный вечер читаем из ref: подписи расставляются без пересборки пинов */
   const activeRef = useRef<string | null>(activeId);
   activeRef.current = activeId;
@@ -102,18 +106,52 @@ export default function LiveMap({
     const view = box.current?.getBoundingClientRect();
     const sel = activeRef.current;
     const circles = new Map(marks.map((el) => [el, el.getBoundingClientRect()]));
+    /* списки стопок идут первыми: в них весь смысл стопки, одиночные подписи — по остатку места */
+    const isStack = (el: HTMLElement) => el.classList.contains('lstack');
+    marks.sort((a, b) => Number(isStack(b)) - Number(isStack(a)));
     const taken: DOMRect[] = [];
     for (const el of marks) {
-      if (el.classList.contains('lstack')) continue;
       const chip = el.querySelector<HTMLElement>('.nm');
       if (!chip) continue;
       /* открытая карточка называет вечер сама: подпись под пином уступает ей место */
-      if (sel && el.dataset.ids?.split('+').includes(sel)) {
+      if (!isStack(el) && sel && el.dataset.ids?.split('+').includes(sel)) {
         chip.classList.add('nm-off');
         continue;
       }
       chip.classList.remove('nm-off');
-      const r = chip.getBoundingClientRect();
+      let r = chip.getBoundingClientRect();
+
+      /* список стопки подрезаем по месту: длинный столбик не должен наезжать на соседей,
+         поэтому показываем столько строк, сколько влезает, и «ещё N» последней строкой */
+      if (isStack(el)) {
+        const names = stackNames.current.get(el) ?? [];
+        let bottom = Infinity;
+        for (const o of marks) {
+          if (o === el) continue;
+          const c = circles.get(o)!;
+          if (c.right < r.left || c.left > r.right) continue;
+          if (c.top > r.top) bottom = Math.min(bottom, c.top - 4);
+        }
+        const world = box.current?.getBoundingClientRect();
+        if (world && world.bottom > r.top) bottom = Math.min(bottom, world.bottom - 6);
+        const fit = Math.floor((bottom - r.top - 8) / 13.2);
+        /* строка «ещё N» занимает то же место, что и название: если она одна и влезает,
+           показываем последнее название вместо счётчика. Место может и вернуться —
+           поэтому столбик пересобирается в обе стороны, а не только урезается */
+        const keep = names.length > fit + 1 ? Math.max(1, fit) : names.length;
+        if (chip.dataset.keep !== String(keep)) {
+          chip.dataset.keep = String(keep);
+          chip.innerHTML =
+            names.slice(0, keep).map((t) => `<i>${t}</i>`).join('') +
+            (keep < names.length ? `<i class="more">ещё ${names.length - keep}</i>` : '');
+        }
+        if (fit <= 0) {
+          chip.classList.add('nm-off');
+          continue;
+        }
+        r = chip.getBoundingClientRect();
+      }
+
       /* обрезанная краем экрана подпись читается как мусор — лучше не показывать */
       const cut = !!view && (r.left < view.left + 2 || r.right > view.right - 2);
       const clash = taken.some((t) => overlap(r, t)) || marks.some((o) => o !== el && overlap(r, circles.get(o)!));
@@ -207,7 +245,9 @@ export default function LiveMap({
   useEffect(() => {
     let dead = false;
 
-    const sync = async () => {
+    /* names=false — пересчёт на каждом кадре зума: подписи там только мешают раскладке,
+       их ставит zoomend, когда жест закончился */
+    const sync = async (names = true) => {
       const maplibregl = await import('maplibre-gl');
       const m = map.current;
       if (dead || !m || !ready.current) return;
@@ -275,10 +315,16 @@ export default function LiveMap({
           el.dataset.ids = key;
           el.className = stack ? 'lstack' : `lpin ${lead.soon ? 'soon' : ''} ${lead.locked ? 'lock' : ''}`;
           if (stack) {
-            const venues = new Set(g.items.map((i) => i.venue));
-            const label = venues.size > 1 ? 'Москва' : lead.venue;
             el.dataset.venue = lead.venue;
-            el.innerHTML = `<b>${g.items.length}</b><span class="nm">${mapName(label)}</span>`;
+            /* весь столбик держим в памяти: подпись пересобирается под место на карте */
+            stackNames.current.set(el, g.items.slice(0, STACK_NAMES).map((i) => mapName(i.title)));
+            el.innerHTML =
+              `<b>${g.items.length}</b><span class="nm">` + g.items
+                .slice(0, STACK_NAMES)
+                .map((i) => `<i>${mapName(i.title)}</i>`)
+                .join('') +
+              (g.items.length > STACK_NAMES ? `<i class="more">ещё ${g.items.length - STACK_NAMES}</i>` : '') +
+              `</span>`;
             el.addEventListener('click', () => cluster.current(g.items));
           } else {
             const time = lead.when.split(', ')[1]?.split('–')[0] ?? '';
@@ -297,7 +343,14 @@ export default function LiveMap({
         el.classList.toggle('dim', g.items.every((i) => dim.includes(i.id)));
       });
 
-      placeNames();
+      /* выделение живёт на готовых маркерах: при заходе по ссылке карта ещё создаётся */
+      const on = activeRef.current;
+      pins.current.forEach((marker) => {
+        const el = marker.getElement();
+        el.classList.toggle('on', !!on && !!el.dataset.ids?.split('+').includes(on));
+      });
+
+      if (names) placeNames();
     };
 
     sync();
@@ -305,11 +358,22 @@ export default function LiveMap({
        Карта создаётся в другом эффекте, поэтому вешаем обработчик и сразу,
        и по её готовности — сработает первый. */
     const onZoom = () => sync();
+    /* стопки раскладываются прямо в жесте, а не после того, как отпустили пальцы:
+       считаем группы на каждом кадре зума (кадр — один пересчёт, дороже не надо) */
+    let frame = 0;
+    const live = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        sync(false);
+      });
+    };
     let hooked = false;
     const attach = () => {
       const mm = map.current;
       if (!mm || hooked) return;
       mm.on('zoomend', onZoom);
+      mm.on('zoom', live);
       /* подписи переезжают вместе с пинами: край экрана и соседи меняются и при панораме */
       mm.on('moveend', placeNames);
       hooked = true;
@@ -323,8 +387,10 @@ export default function LiveMap({
     return () => {
       dead = true;
       window.removeEventListener('lmap-ready', onReady);
+      cancelAnimationFrame(frame);
       if (hooked) {
         map.current?.off('zoomend', onZoom);
+        map.current?.off('zoom', live);
         map.current?.off('moveend', placeNames);
       }
     };
@@ -340,7 +406,7 @@ export default function LiveMap({
       el.classList.toggle('on', !!on);
     });
     placeNames();
-  }, [activeId, open, events]);
+  }, [activeId, open, events, loaded]);
 
   /* карточка — маркер карты: её двигает та же трансформация, что и пин,
      иначе она отстаёт от пина на кадр и «плывёт» при панораме.
@@ -395,17 +461,19 @@ export default function LiveMap({
 
     place();
     m.on('move', onMove);
+    m.on('zoom', place);
     m.on('moveend', place);
     m.on('zoomend', place);
     m.on('resize', place);
     return () => {
       cancelAnimationFrame(raf);
       m.off('move', onMove);
+      m.off('zoom', place);
       m.off('moveend', place);
       m.off('zoomend', place);
       m.off('resize', place);
     };
-  }, [activeId, open, events]);
+  }, [activeId, open, events, loaded]);
 
   /* точка создания держится за картой сама: кольцо — обычный DOM, его надо двигать */
   useEffect(() => {

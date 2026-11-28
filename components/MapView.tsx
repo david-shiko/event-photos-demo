@@ -6,21 +6,27 @@ import Shell from './Shell';
 import LiveMap, { type Blank } from './LiveMap';
 import Sheet from './Sheet';
 import DayStrip from './DayStrip';
-import TimeRail from './TimeRail';
+import TimeRail, { type Win } from './TimeRail';
 import { asset, clockOf, DAYS, eventSpan, frames, mapEvents, placeOf, plural, sources, type MapEvent } from '@/lib/data';
 import { readCreated, type Created } from '@/lib/client';
 
 const NOW = 1440 + 21 * 60 + 40; // 11 июля, 21:40 — «сейчас» в демо
 const START = 0; // 10 июля, 00:00
 const END = 7 * 1440; // 17 июля, 00:00
-const DIM = 30; // минут до начала, когда пин бледнеет
-const TAIL = 30; // минут после конца, когда пин ещё виден
+/* окно по умолчанию — два часа вокруг «сейчас» */
+const OPEN: Win = [NOW - 60, NOW + 60];
 
 const onMap = mapEvents.filter((e) => !e.hidden);
 
+/* окно вокруг вечера: за полчаса до начала и после конца */
+const winOf = (e: MapEvent): Win => {
+  const { start, end } = eventSpan(e);
+  return [Math.max(START, start - 30), Math.min(END, end + 30)];
+};
+
 export default function MapView() {
   const router = useRouter();
-  const [chosen, setChosen] = useState(NOW);
+  const [win, setWin] = useState<Win>(OPEN);
   const [picked, setPicked] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [cluster, setCluster] = useState<MapEvent[] | null>(null);
@@ -54,30 +60,37 @@ export default function MapView() {
     [created],
   );
 
-  const clock = clockOf(chosen);
-  const day = Math.max(0, Math.min(6, clock.day));
-  const dayEvents = all.filter((e) => e.when.split(', ')[0] === DAYS[day].label);
-
   /* списки для карты держим стабильными: новый массив на каждый рендер заставлял
      карту пересобирать стопки, а маркеры — переставляться */
   const spans = useMemo(() => all.map((e) => ({ e, ...eventSpan(e) })), [all]);
+  /* в окно попадает вечер, который с ним пересекается, а не только начавшийся внутри */
   const shown = useMemo(
-    () => spans.filter((s) => chosen >= s.start - DIM && chosen <= s.end + TAIL).map((s) => s.e),
-    [spans, chosen],
+    () => spans.filter((s) => s.end >= win[0] && s.start <= win[1]).map((s) => s.e),
+    [spans, win],
   );
-  const dim = useMemo(() => spans.filter((s) => s.start > chosen).map((s) => s.e.id), [spans, chosen]);
 
   const next = spans
-    .filter((s) => s.start > chosen)
+    .filter((s) => s.start > win[1])
     .sort((a, b) => a.start - b.start)[0];
   const last = spans
-    .filter((s) => s.end < chosen)
+    .filter((s) => s.end < win[0])
     .sort((a, b) => b.end - a.end)[0];
 
-  const ready = dayEvents.filter((e) => e.frames > 0);
-  const people = dayEvents.reduce((s, e) => s + e.sources, 0);
+  const ready = shown.filter((e) => e.frames > 0);
+  const people = shown.reduce((s, e) => s + e.sources, 0);
 
-  /* приход по ссылке: ?pin=<id> — карта подъезжает, время встаёт на вечер, пин раскрыт */
+  /* дни, которые трогает окно, и человеческая подпись промежутка */
+  const dayA = Math.max(0, Math.min(6, Math.floor(win[0] / 1440)));
+  const dayB = Math.max(0, Math.min(6, Math.floor((win[1] - 1) / 1440)));
+  const whole = win[0] % 1440 === 0 && win[1] % 1440 === 0;
+  const endTime = win[1] % 1440 === 0 ? '24:00' : clockOf(win[1]).time;
+  const timeText = whole ? 'весь день' : `${clockOf(win[0]).time}–${endTime}`;
+  const dateText =
+    dayA === dayB
+      ? `${DAYS[dayA].label}, ${DAYS[dayA].dow}`
+      : `${DAYS[dayA].label.split(' ')[0]}–${DAYS[dayB].label}, ${DAYS[dayA].short}–${DAYS[dayB].short}`;
+
+  /* приход по ссылке: ?pin=<id> — карта подъезжает, окно встаёт на вечер, пин раскрыт */
   const pinned = useRef(false);
   useEffect(() => {
     if (pinned.current) return;
@@ -88,7 +101,7 @@ export default function MapView() {
     pinned.current = true;
     setPicked(ev.id);
     setOpen(true);
-    setChosen(eventSpan(ev).start + 20);
+    setWin(winOf(ev));
   }, [all]);
 
   const pickPin = (id: string) => {
@@ -96,6 +109,13 @@ export default function MapView() {
     setOpen(true);
     setCluster(null);
     setBlank(null);
+  };
+
+  /* точка вечера на ленте: окно встаёт на сам вечер */
+  const pickEvent = (id: string) => {
+    const ev = all.find((e) => e.id === id);
+    if (ev) setWin(winOf(ev));
+    pickPin(id);
   };
 
   /* адрес точки: ближайший ориентир, иначе просто город — координаты рядом */
@@ -106,7 +126,7 @@ export default function MapView() {
     const q = new URLSearchParams({
       at: `${blank.lat.toFixed(5)},${blank.lng.toFixed(5)}`,
       near: place?.name ?? '',
-      day: DAYS[day].label,
+      day: DAYS[dayA].label,
     });
     router.push(`/new/?${q.toString()}`);
   };
@@ -115,7 +135,7 @@ export default function MapView() {
     <Shell
       active="Карта"
       title="Карта"
-      caption="Город, в котором прямо сейчас что-то происходит. Тяните ленту суток — под стрелкой встаёт новое время, пины зажигаются и гаснут."
+      caption="Город, в котором прямо сейчас что-то происходит. Выберите промежуток на ленте суток — пины зажигаются и гаснут."
       note={
         <>
           <b>Почему это работает.</b> Карта отвечает на «где и когда» — сайт вечера отвечает на
@@ -126,7 +146,6 @@ export default function MapView() {
       <div className="mapwrap">
         <LiveMap
           events={shown}
-          dim={dim}
           activeId={open ? picked : null}
           open={open}
           blank={blank}
@@ -141,13 +160,11 @@ export default function MapView() {
         />
 
         <div className="mhead">
-          <div className="mhdate">
-            {DAYS[day].label}, {DAYS[day].dow}
-          </div>
+          <div className="mhdate">{dateText}</div>
           <div className="mhrow">
-            <div className="mhtime">{clock.time}</div>
+            <div className={`mhtime ${whole ? '' : 'rng'}`}>{timeText}</div>
             <div className="mhcount">
-              {dayEvents.length} {plural(dayEvents.length, 'событие', 'события', 'событий')}
+              {shown.length} {plural(shown.length, 'событие', 'события', 'событий')}
             </div>
           </div>
           <div className="mhsub">
@@ -158,36 +175,44 @@ export default function MapView() {
         <div className="mbottom">
           {shown.length === 0 && (
             <div className="mempty">
-              <b>{clock.time} — пока пусто</b>
+              <b>
+                {dateText.split(',')[0]}, {timeText} — пока пусто
+              </b>
               <span>
                 {next
                   ? `Ближайший — «${next.e.title}» в ${clockOf(next.start).time}`
                   : last
                     ? `Последний был «${last.e.title}», закончился в ${clockOf(last.end).time}`
-                    : 'В этот день вечеров нет.'}
+                    : 'В эти дни вечеров нет.'}
               </span>
               {(next || last) && (
-                <button onClick={() => setChosen(next ? next.start + 20 : last.start + 20)}>
+                <button onClick={() => setWin(next ? winOf(next.e) : winOf(last.e))}>
                   {next ? 'к нему' : 'вернуться к нему'}
                 </button>
               )}
             </div>
           )}
 
+          <div className="rhead">
+            <b>Фото за промежуток</b>
+            <span>двигайте края окна</span>
+          </div>
+
           <DayStrip
-            day={day}
+            days={[dayA, dayB]}
             events={all}
-            onPick={(d) => setChosen(d * 1440 + (chosen % 1440))}
+            onPick={(d) => setWin([d * 1440, (d + 1) * 1440])}
+            onRange={(a, b) => setWin([a * 1440, (b + 1) * 1440])}
           />
 
           <TimeRail
             from={START}
             to={END}
-            chosen={chosen}
+            win={win}
             now={NOW}
             events={all}
-            onChange={setChosen}
-            onEvent={pickPin}
+            onWin={(a, b) => setWin([a, b])}
+            onEvent={pickEvent}
           />
         </div>
       </div>
