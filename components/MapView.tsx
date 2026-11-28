@@ -7,14 +7,15 @@ import LiveMap, { type Blank } from './LiveMap';
 import Sheet from './Sheet';
 import DayStrip from './DayStrip';
 import TimeRail, { type Win } from './TimeRail';
+import CalendarSheet from './CalendarSheet';
 import { asset, clockOf, DAYS, eventSpan, frames, mapEvents, placeOf, plural, sources, type MapEvent } from '@/lib/data';
 import { readCreated, type Created } from '@/lib/client';
 
 const NOW = 1440 + 21 * 60 + 40; // 11 июля, 21:40 — «сейчас» в демо
 const START = 0; // 10 июля, 00:00
 const END = 7 * 1440; // 17 июля, 00:00
-/* окно по умолчанию — два часа вокруг «сейчас» */
-const OPEN: Win = [NOW - 60, NOW + 60];
+/* окно по умолчанию — вечер 11 июля: и «сейчас» внутри, и краям есть куда ехать */
+const OPEN: Win = [1440 + 18 * 60, 1440 + 23 * 60];
 
 const onMap = mapEvents.filter((e) => !e.hidden);
 
@@ -33,6 +34,7 @@ export default function MapView() {
   /* точка, где держали палец: вечер встанет ровно сюда, а не в чужой */
   const [blank, setBlank] = useState<Blank | null>(null);
   const [created, setCreated] = useState<Created[]>([]);
+  const [cal, setCal] = useState(false);
 
   useEffect(() => setCreated(readCreated()), []);
 
@@ -82,6 +84,7 @@ export default function MapView() {
   /* дни, которые трогает окно, и человеческая подпись промежутка */
   const dayA = Math.max(0, Math.min(6, Math.floor(win[0] / 1440)));
   const dayB = Math.max(0, Math.min(6, Math.floor((win[1] - 1) / 1440)));
+  const dayCount = dayB - dayA + 1;
   const whole = win[0] % 1440 === 0 && win[1] % 1440 === 0;
   const endTime = win[1] % 1440 === 0 ? '24:00' : clockOf(win[1]).time;
   const timeText = whole ? 'весь день' : `${clockOf(win[0]).time}–${endTime}`;
@@ -109,13 +112,6 @@ export default function MapView() {
     setOpen(true);
     setCluster(null);
     setBlank(null);
-  };
-
-  /* точка вечера на ленте: окно встаёт на сам вечер */
-  const pickEvent = (id: string) => {
-    const ev = all.find((e) => e.id === id);
-    if (ev) setWin(winOf(ev));
-    pickPin(id);
   };
 
   /* адрес точки: ближайший ориентир, иначе просто город — координаты рядом */
@@ -193,27 +189,25 @@ export default function MapView() {
             </div>
           )}
 
-          <div className="rhead">
-            <b>Фото за промежуток</b>
-            <span>двигайте края окна</span>
-          </div>
-
           <DayStrip
             days={[dayA, dayB]}
-            events={all}
             onPick={(d) => setWin([d * 1440, (d + 1) * 1440])}
             onRange={(a, b) => setWin([a * 1440, (b + 1) * 1440])}
+            onCalendar={() => setCal(true)}
           />
 
-          <TimeRail
-            from={START}
-            to={END}
-            win={win}
-            now={NOW}
-            events={all}
-            onWin={(a, b) => setWin([a, b])}
-            onEvent={pickEvent}
-          />
+          {dayCount <= 2 ? (
+            <TimeRail days={[dayA, dayB]} win={win} onWin={(a, b) => setWin([a, b])} />
+          ) : (
+            /* на трёх сутках и больше час — это два пикселя: часы убираем, дни остаются */
+            <div className="mline">
+              <b>{dayCount} {plural(dayCount, 'сутки', 'суток', 'суток')}</b>
+              <span>
+                {shown.length} {plural(shown.length, 'событие', 'события', 'событий')}
+              </span>
+              <button onClick={() => setWin([dayA * 1440, (dayA + 1) * 1440])}>уточнить часы ›</button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -227,6 +221,21 @@ export default function MapView() {
           <button className="primary solo" onClick={createHere}>
             Создать вечер здесь
           </button>
+        </Sheet>
+      )}
+
+      {cal && (
+        <Sheet onClose={() => setCal(false)} closeLabel="Закрыть календарь">
+          <CalendarSheet
+            a={win[0]}
+            b={win[1]}
+            count={(a, b) => spans.filter((s) => s.end >= a && s.start <= b).length}
+            onApply={(a, b) => {
+              setWin([a, b]);
+              setCal(false);
+            }}
+            onClose={() => setCal(false)}
+          />
         </Sheet>
       )}
 

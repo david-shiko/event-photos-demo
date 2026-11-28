@@ -124,24 +124,45 @@ export default [
       h.ok(!!pin, 'ни по одному пину не попасть курсором');
       await h.page.mouse.click(pin.x, pin.y);
       await h.waitFor(() => !!document.querySelector('.pincard'), 6000, 'карточка вечера');
+      /* карточка встаёт за 140 мс, а карта после выбора ещё подъезжает к пину:
+         точку тапа берём только когда прямоугольник перестал ехать */
+      const rect = async () => {
+        let prev = null;
+        for (let i = 0; i < 20; i++) {
+          const r = await h.page.evaluate(() => {
+            const c = document.querySelector('.pincard');
+            if (!c) return null;
+            const b = c.getBoundingClientRect();
+            return [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)];
+          });
+          if (r && prev && r[0] === prev[0] && r[1] === prev[1]) return r;
+          prev = r;
+          await sleep(150);
+        }
+        return prev;
+      };
+      const r = await rect();
+      h.ok(!!r, 'карточка не открылась');
       const c = await card(h.page);
       h.ok(!!c, 'карточка не открылась');
       h.eq(c.buttons, 0, 'кнопок в карточке (нужен только тап по самой карточке)');
       h.eq(c.tag, 'A', 'сама карточка — не ссылка');
       h.ok(/\/e\//.test(c.href ?? ''), `карточка ведёт не в вечер: ${c.href}`);
       /* второй тап по самой карточке — переход, как по ссылке */
-      await h.page.mouse.click(c.x, c.y - 20);
+      await h.page.mouse.click(r[0] + Math.round(r[2] / 2), r[1] + Math.round(r[3] / 2));
       await sleep(900);
       const s = await h.page.evaluate(() => ({ url: location.pathname, text: document.body.innerText.slice(0, 400) }));
       h.ok(/\/e\//.test(s.url), `тап по карточке не открыл вечер: ${s.url}`);
     },
   },
   {
-    name: 'пин: название висит под ним вплотную и не расползается',
+    name: 'пин: название вплотную с любой стороны и не расползается',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => document.querySelectorAll('.lpin:not(.lstack)').length > 1, 45000, 'пины');
       await sleep(1100);
+      /* сторона выбирается по месту: подпись может висеть снизу, сверху, справа или слева —
+         важно, что она не накрывает свой пин и держится к нему вплотную */
       const s = await h.page.evaluate(() => {
         const out = [];
         for (const el of document.querySelectorAll('.lpin:not(.lstack):not(.hide)')) {
@@ -151,9 +172,18 @@ export default [
           if (getComputedStyle(chip).opacity === '0') continue;
           const c = chip.getBoundingClientRect();
           const p = circle.getBoundingClientRect();
+          const side = [...chip.classList].find((x) => /^nm-[blrt]$/.test(x)) ?? 'nm-b';
+          const gap = {
+            'nm-b': c.top - p.bottom,
+            'nm-t': p.top - c.bottom,
+            'nm-r': c.left - p.right,
+            'nm-l': p.left - c.right,
+          }[side];
+          const overlap = c.left < p.right && c.right > p.left && c.top < p.bottom && c.bottom > p.top;
           out.push({
-            gap: Math.round(c.top - p.bottom),
-            off: Math.round(c.left + c.width / 2 - (p.left + p.width / 2)),
+            side,
+            gap: Math.round(gap),
+            overlap,
             w: Math.round(c.width),
             h: Math.round(c.height),
             text: chip.textContent ?? '',
@@ -163,8 +193,8 @@ export default [
       });
       h.ok(s.length > 0, 'ни на одном пине нет названия');
       for (const l of s) {
-        h.ok(l.gap >= -1 && l.gap <= 4, `подпись «${l.text}» в ${l.gap} px от пина, ждали вплотную`);
-        h.ok(Math.abs(l.off) <= 2, `подпись «${l.text}» съехала от центра пина на ${l.off} px`);
+        h.ok(!l.overlap, `подпись «${l.text}» накрыла свой пин`);
+        h.ok(l.gap >= -1 && l.gap <= 14, `подпись «${l.text}» в ${l.gap} px от пина (${l.side}), ждали вплотную`);
         h.ok(l.w <= 162, `подпись «${l.text}» шириной ${l.w} px — расползлась по карте`);
         h.ok(l.text.length <= 41, `название в ${l.text.length} символов — не ограничили`);
         h.ok(l.h <= 52, `подпись «${l.text}» высотой ${l.h} px — строк больше трёх`);
@@ -207,6 +237,8 @@ export default [
       h.ok(!!pin, 'ни по одному пину не попасть курсором');
       await h.page.mouse.click(pin.x, pin.y);
       await h.waitFor(() => !!document.querySelector('.pincard'), 6000, 'карточка вечера');
+      /* карточка встаёт за 140 мс и доезжает до пина: раньше этого её прямоугольник врёт */
+      await sleep(400);
       const c = await card(h.page);
       /* карточка живёт в слое маркеров: её двигает та же трансформация, что пин */
       h.ok(c.marker, 'карточка не маркер карты — она неизбежно отстаёт от пина');

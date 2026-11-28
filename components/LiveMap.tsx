@@ -40,8 +40,8 @@ const PIN = (zoom: number) =>
 const BUSY = 'a, button, .maplibregl-ctrl, .maplibregl-marker';
 /* название под пином режем по символам: длинный заголовок расползается по карте */
 const MAP_NAME = 40;
-/* стопка подписывается списком вечеров: двадцать строк — предел, дальше «ещё N» */
-const STACK_NAMES = 20;
+/* Подпись стопки — одно название и «ещё N». Двадцать строк накрывали пол-карты,
+   а полный список открывает тап по стопке. */
 const mapName = (s: string) => (s.length > MAP_NAME ? `${s.slice(0, MAP_NAME - 1).trimEnd()}…` : s);
 
 type Group = { items: MapEvent[]; lat: number; lng: number };
@@ -87,8 +87,6 @@ export default function LiveMap({
   const initial = useRef(events);
   const observer = useRef<ResizeObserver | null>(null);
   const startZoom = useRef(13);
-  /* названия вечеров стопки: подпись пересобирается, когда место кончается */
-  const stackNames = useRef(new Map<HTMLElement, string[]>());
   /* выбранный вечер читаем из ref: подписи расставляются без пересборки пинов */
   const activeRef = useRef<string | null>(activeId);
   activeRef.current = activeId;
@@ -97,19 +95,29 @@ export default function LiveMap({
   blankFn.current = onBlank;
   collapse.current = onCollapse;
 
-  /* подпись под пином не должна наезжать на соседние пины и на другие подписи.
-     Коллизии MapLibre считает только для symbol-слоёв, а пины здесь — DOM-маркеры,
-     поэтому расставляем жадно по экранным прямоугольникам: первый занял, второй уступил. */
+  /* Подписи расставляются как text-variable-anchor в MapLibre: у каждой четыре стороны,
+     берём ту, где меньше перекрытий с пинами и уже занятыми подписями. Коллизии MapLibre
+     считает только для symbol-слоёв, а пины здесь — DOM-маркеры, поэтому стороны перебираем сами. */
+  const SIDES = ['nm-b', 'nm-r', 'nm-l', 'nm-t'];
+
+  const area = (a: DOMRect, b: DOMRect) =>
+    Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+    Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+
   const placeNames = () => {
     const marks = [...pins.current.values()].map((mk) => mk.getElement());
     if (!marks.length) return;
     const view = box.current?.getBoundingClientRect();
     const sel = activeRef.current;
     const circles = new Map(marks.map((el) => [el, el.getBoundingClientRect()]));
-    /* списки стопок идут первыми: в них весь смысл стопки, одиночные подписи — по остатку места */
     const isStack = (el: HTMLElement) => el.classList.contains('lstack');
+    /* стопки идут первыми: в них смысл группы, одиночные подписи встают по остатку места */
     marks.sort((a, b) => Number(isStack(b)) - Number(isStack(a)));
     const taken: DOMRect[] = [];
+    /* открытая карточка — тоже занятое место: подпись поверх неё съедала тап по ссылке */
+    const cardRect = cardHost?.getBoundingClientRect();
+    if (cardRect && cardRect.width > 0) taken.push(cardRect);
+
     for (const el of marks) {
       const chip = el.querySelector<HTMLElement>('.nm');
       if (!chip) continue;
@@ -118,45 +126,33 @@ export default function LiveMap({
         chip.classList.add('nm-off');
         continue;
       }
-      chip.classList.remove('nm-off');
-      let r = chip.getBoundingClientRect();
-
-      /* список стопки подрезаем по месту: длинный столбик не должен наезжать на соседей,
-         поэтому показываем столько строк, сколько влезает, и «ещё N» последней строкой */
-      if (isStack(el)) {
-        const names = stackNames.current.get(el) ?? [];
-        let bottom = Infinity;
-        for (const o of marks) {
-          if (o === el) continue;
-          const c = circles.get(o)!;
-          if (c.right < r.left || c.left > r.right) continue;
-          if (c.top > r.top) bottom = Math.min(bottom, c.top - 4);
-        }
-        const world = box.current?.getBoundingClientRect();
-        if (world && world.bottom > r.top) bottom = Math.min(bottom, world.bottom - 6);
-        const fit = Math.floor((bottom - r.top - 8) / 13.2);
-        /* строка «ещё N» занимает то же место, что и название: если она одна и влезает,
-           показываем последнее название вместо счётчика. Место может и вернуться —
-           поэтому столбик пересобирается в обе стороны, а не только урезается */
-        const keep = names.length > fit + 1 ? Math.max(1, fit) : names.length;
-        if (chip.dataset.keep !== String(keep)) {
-          chip.dataset.keep = String(keep);
-          chip.innerHTML =
-            names.slice(0, keep).map((t) => `<i>${t}</i>`).join('') +
-            (keep < names.length ? `<i class="more">ещё ${names.length - keep}</i>` : '');
-        }
-        if (fit <= 0) {
-          chip.classList.add('nm-off');
-          continue;
-        }
-        r = chip.getBoundingClientRect();
+      /* пин уехал за экран — подпись без него висит в воздухе и врёт */
+      const own = circles.get(el);
+      if (view && own && (own.left > view.right || own.right < view.left || own.top > view.bottom || own.bottom < view.top)) {
+        chip.classList.add('nm-off');
+        continue;
       }
-
-      /* обрезанная краем экрана подпись читается как мусор — лучше не показывать */
-      const cut = !!view && (r.left < view.left + 2 || r.right > view.right - 2);
-      const clash = taken.some((t) => overlap(r, t)) || marks.some((o) => o !== el && overlap(r, circles.get(o)!));
-      if (clash || cut) chip.classList.add('nm-off');
-      else taken.push(r);
+      const others = [...circles.entries()].filter(([o]) => o !== el).map(([, r]) => r);
+      let best: { side: string; score: number; rect: DOMRect; cut: boolean; overPin: number } | null = null;
+      for (const side of SIDES) {
+        chip.className = `nm ${side}`;
+        const r = chip.getBoundingClientRect();
+        const cut = !!view && (r.left < view.left + 2 || r.right > view.right - 2 || r.top < view.top + 2 || r.bottom > view.bottom - 2);
+        /* накрыть чужой пин хуже, чем другую подпись: пины важнее */
+        const overPin = others.reduce((n, o) => n + area(r, o), 0) * 3;
+        const overLabel = taken.reduce((n, t) => n + area(r, t), 0);
+        const score = overPin + overLabel + (cut ? 1e6 : 0) + SIDES.indexOf(side);
+        if (!best || score < best.score) best = { side, score, rect: r, cut, overPin };
+      }
+      chip.className = `nm ${best!.side}`;
+      /* подпись убираем только когда её нет куда поставить: все стороны режут край
+         или половина плашки лежит под чужим пином */
+      const size = best!.rect.width * best!.rect.height;
+      if (best!.cut || best!.overPin > size * 1.05 || best!.score - best!.overPin > size * 0.6) {
+        chip.classList.add('nm-off');
+      } else {
+        taken.push(best!.rect);
+      }
     }
   };
 
@@ -217,9 +213,9 @@ export default function LiveMap({
           const b = new maplibregl.LngLatBounds(pts[0], pts[0]);
           pts.slice(1).forEach((pt) => b.extend(pt));
           /* охват считаем по размеру полотна: fitBounds до первого resize врёт */
+          /* пины крупные: на общем плане города они слипаются, поэтому стартуем ближе */
           const cam = m.cameraForBounds(b, { padding: 0 });
           if (cam?.center) {
-            /* пины крупные: на общем плане города они слипаются, поэтому стартуем ближе */
             startZoom.current = Math.min((cam.zoom ?? 13) + 0.85, 13.4);
             m.jumpTo({ center: cam.center, zoom: startZoom.current });
           }
@@ -266,8 +262,9 @@ export default function LiveMap({
          Свой обход пикселей умел залипать: стопка не раскрывалась при зуме. */
       /* радиус стопки чуть больше пина: соседи не перекрывают друг друга, а кучкуются */
       const index = new Supercluster<{ ids: string[] }, { ids: string[] }>({
-        radius: Math.max(34, PIN(m.getZoom()) / 2 + 14),
-        maxZoom: 15,
+        /* радиус не меньше пина: два соседних пятна читаются как одно, а не как две подписи */
+        radius: Math.max(58, PIN(m.getZoom())),
+        maxZoom: 14,
         /* копия обязательна: reduce мутирует аккумулятор, а он же — массив точки */
         map: (p) => ({ ids: [...p.ids] }),
         reduce: (acc, p) => {
@@ -316,14 +313,10 @@ export default function LiveMap({
           el.className = stack ? 'lstack' : `lpin ${lead.soon ? 'soon' : ''} ${lead.locked ? 'lock' : ''}`;
           if (stack) {
             el.dataset.venue = lead.venue;
-            /* весь столбик держим в памяти: подпись пересобирается под место на карте */
-            stackNames.current.set(el, g.items.slice(0, STACK_NAMES).map((i) => mapName(i.title)));
+            const rest = g.items.length - 1;
             el.innerHTML =
-              `<b>${g.items.length}</b><span class="nm">` + g.items
-                .slice(0, STACK_NAMES)
-                .map((i) => `<i>${mapName(i.title)}</i>`)
-                .join('') +
-              (g.items.length > STACK_NAMES ? `<i class="more">ещё ${g.items.length - STACK_NAMES}</i>` : '') +
+              `<b>${g.items.length}</b><span class="nm nm-b"><i>${mapName(lead.title)}</i>` +
+              (rest > 0 ? `<i class="more">ещё ${rest}</i>` : '') +
               `</span>`;
             el.addEventListener('click', () => cluster.current(g.items));
           } else {
@@ -332,7 +325,7 @@ export default function LiveMap({
               `<span class="pc" ${lead.locked ? '' : `style="background-image:url('${lead.img}')"`}>` +
               `${lead.locked ? '⌂' : ''}</span>` +
               (lead.frames > 0 ? `<b>${lead.frames}</b>` : lead.soon ? `<b class="t">${time}</b>` : '') +
-              `<span class="nm">${mapName(lead.title)}</span>`;
+              `<span class="nm nm-b">${mapName(lead.title)}</span>`;
             el.addEventListener('click', () => pick.current(lead.id));
           }
           marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([g.lng, g.lat]).addTo(m);
@@ -406,7 +399,9 @@ export default function LiveMap({
       el.classList.toggle('on', !!on);
     });
     placeNames();
-  }, [activeId, open, events, loaded]);
+    /* cardHost в зависимостях: карточка монтируется отдельным эффектом, и без этого
+       подписи успевали встать на её место и съесть тап по ссылке */
+  }, [activeId, open, events, loaded, cardHost]);
 
   /* карточка — маркер карты: её двигает та же трансформация, что и пин,
      иначе она отстаёт от пина на кадр и «плывёт» при панораме.
@@ -426,6 +421,8 @@ export default function LiveMap({
     if (!cardMark.current) {
       const host = document.createElement('div');
       host.className = 'pincard-host';
+      /* карточка выше пинов: соседний пин не должен перекрывать ссылку */
+      host.style.zIndex = '600';
       cardMark.current = new L.Marker({ element: host, anchor: 'center' })
         .setLngLat([e.lng, e.lat])
         .addTo(m);

@@ -1,19 +1,30 @@
 'use client';
 
 import { useRef } from 'react';
-import { DAYS, type MapEvent } from '@/lib/data';
+import { DAYS } from '@/lib/data';
 
-/* Полоса дней: тап — один день, палец поперёк — сразу промежуток из нескольких. */
+const CAL_ICON = (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+    <rect x="3" y="4.6" width="18" height="15.4" rx="3.4" />
+    <path d="M8 2.6v4M16 2.6v4M3.2 9.8h17.6" />
+    <circle cx="8.4" cy="13.6" r="1.1" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="13.6" r="1.1" fill="currentColor" stroke="none" />
+    <circle cx="8.4" cy="17" r="1.1" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+/* Полоса дней: тап — одни сутки, палец поперёк — сколько угодно суток подряд.
+   Календарь справа открывает те же даты месяцем: лента и он меняют одно окно. */
 export default function DayStrip({
   days,
-  events,
   onPick,
   onRange,
+  onCalendar,
 }: {
   days: [number, number];
-  events: MapEvent[];
   onPick: (day: number) => void;
   onRange: (a: number, b: number) => void;
+  onCalendar: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ a: number; b: number; id: number } | null>(null);
@@ -25,12 +36,14 @@ export default function DayStrip({
     if (!el || !wrap) return null;
     const all = [...wrap.querySelectorAll('button')];
     const i = all.indexOf(el as HTMLButtonElement);
-    return i < 0 ? null : i;
+    return i < 0 || i >= DAYS.length ? null : i;
   };
+
+  const many = days[1] > days[0];
 
   return (
     <div
-      className="days"
+      className={`days ${many ? 'rng' : ''}`}
       ref={box}
       onPointerDown={(e) => {
         const i = indexAt(e.clientX, e.clientY);
@@ -43,14 +56,15 @@ export default function DayStrip({
       onPointerMove={(e) => {
         const d = drag.current;
         if (!d || d.id !== e.pointerId) return;
-        const i = indexAt(e.clientX, e.clientY);
-        if (i == null || i === d.b) return;
+        const hit = indexAt(e.clientX, e.clientY);
+        if (hit == null) return;
+        if (hit === d.b) return;
         if (!moved.current) {
           moved.current = true;
           (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
         }
-        d.b = i;
-        onRange(Math.min(d.a, d.b), Math.max(d.a, d.b));
+        d.b = hit;
+        onRange(Math.min(d.a, hit), Math.max(d.a, hit));
       }}
       onPointerUp={(e) => {
         const d = drag.current;
@@ -67,12 +81,12 @@ export default function DayStrip({
       }}
     >
       {DAYS.map((d, i) => {
-        const n = events.filter((e) => e.when.split(', ')[0] === d.label).length;
         const on = i >= days[0] && i <= days[1];
+        const edge = on && i === days[0] ? 'f' : on && i === days[1] ? 'l' : '';
         return (
           <button
             key={d.label}
-            className={on ? 'on' : ''}
+            className={`${on ? 'on' : ''} ${edge}`.trim()}
             aria-pressed={on}
             onClick={() => {
               if (moved.current) return;
@@ -81,10 +95,12 @@ export default function DayStrip({
           >
             <b>{d.label.split(' ')[0]}</b>
             <i>{d.short}</i>
-            <span className={`load ${n > 4 ? 'hi' : n > 0 ? 'mid' : ''}`} />
           </button>
         );
       })}
+      <button className="cal" onClick={onCalendar} aria-label="Выбрать даты в календаре">
+        {CAL_ICON}
+      </button>
     </div>
   );
 }

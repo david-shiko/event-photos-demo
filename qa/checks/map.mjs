@@ -57,8 +57,8 @@ const stable = async (page, sel) => {
 export const state = (page) =>
   page.evaluate(() => {
     const rail = document.querySelector('.rail');
-    const el = document.querySelector('.railscroll');
-    if (!rail || !el) return null;
+    const tr = document.querySelector('.rtrack');
+    if (!rail || !tr) return null;
     const pad = (x) => String(Math.floor(x)).padStart(2, '0');
     const clock = (m) => {
       const rest = ((m % 1440) + 1440) % 1440;
@@ -66,14 +66,19 @@ export const state = (page) =>
     };
     const from = Number(rail.dataset.from);
     const to = Number(rail.dataset.to);
+    const dayA = Number(rail.dataset.dayA);
+    const dayB = Number(rail.dataset.dayB);
     return {
       from,
       to,
       span: to - from,
       day: Math.floor(from / 1440),
-      fromClock: clock(from),
-      toClock: clock(to),
-      scroll: Math.round(el.scrollLeft),
+      dayA,
+      dayB,
+      step: Number(rail.dataset.step),
+      /* пикселей на минуту: лента вжата в экран, масштаб меняется от дней */
+      scale: tr.getBoundingClientRect().width / ((dayB - dayA + 1) * 1440),
+      ticks: [...document.querySelectorAll('.rtick em')].map((e) => e.textContent).join(' '),
       header: document.querySelector('.mhdate')?.textContent ?? '',
       clock: document.querySelector('.mhtime')?.textContent ?? '',
       count: document.querySelector('.mhcount')?.textContent ?? '',
@@ -84,7 +89,7 @@ export const state = (page) =>
     };
   });
 
-/* Тянем от точки: окно тянется за тело, края — за ручки. */
+/* Тянем от точки: окно тянется за заливку, края — за кружки. */
 const dragFrom = async (page, x, y, dx, steps = 12) => {
   await page.mouse.move(x, y);
   await page.mouse.down();
@@ -96,26 +101,18 @@ const dragFrom = async (page, x, y, dx, steps = 12) => {
   await sleep(600);
 };
 
-/* Точка внутри окна: там, где нет ни точки вечера, ни ручки. */
-const bandPoint = (page) =>
+/* Точка посреди заливки: за неё окно едет целиком. */
+const fillPoint = (page) =>
   page.evaluate(() => {
-    const b = document.querySelector('.rband')?.getBoundingClientRect();
-    if (!b) return null;
-    for (const dx of [0.5, 0.35, 0.65, 0.2, 0.8]) {
-      for (const dy of [62, 68, 56]) {
-        const x = Math.round(b.x + b.width * dx);
-        const y = Math.round(b.y + dy);
-        const el = document.elementFromPoint(x, y);
-        if (el && el.classList.contains('rband')) return { x, y };
-      }
-    }
-    return null;
+    const r = document.querySelector('.rfill')?.getBoundingClientRect();
+    if (!r || r.width < 60) return null;
+    return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };
   });
 
-const handlePoint = async (page, side) => {
+const knobPoint = async (page, side) => {
   for (let i = 0; i < 8; i++) {
     const p = await page.evaluate((s) => {
-      const r = document.querySelector(`.rh.${s}`)?.getBoundingClientRect();
+      const r = document.querySelector(`.rkn.${s}`)?.getBoundingClientRect();
       if (!r) return null;
       return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };
     }, side);
@@ -125,75 +122,88 @@ const handlePoint = async (page, side) => {
   return null;
 };
 
+/* Открыть сутки целиком: так у окна есть место в обе стороны. */
+const openDay = async (h, i) => {
+  await h.go('/');
+  await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
+  await h.click(h.page, '.days button', i);
+  await h.sleep(700);
+};
+
 export default [
   {
     name: 'окно: тянется за тело и не меняет длину',
     run: async (h) => {
-      await h.go('/');
-      await h.waitFor(() => !!document.querySelector('.rband'), 15000, 'окно промежутка');
-      const a = await state(h.page);
-      h.ok(!a.panelCard, 'над лентой снова висит карточка вечера — по дизайну её там нет');
-      const pt = await bandPoint(h.page);
-      h.ok(!!pt, 'на окне нет места, за которое можно взяться');
-      await dragFrom(h.page, pt.x, pt.y, 120);
+      await openDay(h, 1);
+      /* сначала сужаем: у окна на целые сутки заливка во весь экран */
+      const l = await knobPoint(h.page, 'l');
+      h.ok(!!l, 'нет левой ручки окна');
+      await dragFrom(h.page, l.x, l.y, 120);
+      const wide = await state(h.page);
+      const pt = await fillPoint(h.page);
+      h.ok(!!pt, 'заливка уже, чем ручки: за тело не взяться');
+      await dragFrom(h.page, pt.x, pt.y, -40);
       const b = await state(h.page);
-      h.near(b.from - a.from, 120 / (52 / 60), 12, 'окно не поехало за пальцем');
-      h.eq(b.span, a.span, 'длина окна изменилась от переноса');
-      h.ok(b.clock !== a.clock || b.header !== a.header, 'шапка не заметила, что окно переехало');
+      h.near(b.from - wide.from, -40 / wide.scale, 16, 'окно не поехало за пальцем');
+      h.eq(b.span, wide.span, 'длина окна изменилась от переноса');
+      h.ok(b.clock !== wide.clock || b.header !== wide.header, 'шапка не заметила, что окно переехало');
     },
   },
   {
-    name: 'окно: два края двигаются ручками',
+    name: 'окно: два края двигаются кружками',
     run: async (h) => {
       await h.go('/');
-      await h.waitFor(() => !!document.querySelector('.rband .rh.r'), 15000, 'ручки окна');
-      /* отступ ленты меряется на первом кадре: даём ему встать, иначе ручка уедет из-под пальца */
-      await sleep(700);
+      await h.waitFor(() => !!document.querySelector('.rkn.r'), 15000, 'кружки окна');
       const a = await state(h.page);
-      const right = await handlePoint(h.page, 'r');
-      const dump = await h.page.evaluate(() => ({
-        body: document.body.innerHTML.length,
-        text: document.body.innerText.slice(0, 60),
-        url: location.href,
-      }));
-      h.ok(!!right, `нет правой ручки окна ${JSON.stringify(dump)}`);
-      await dragFrom(h.page, right.x, right.y, 60);
+      const right = await knobPoint(h.page, 'r');
+      h.ok(!!right, 'нет правого кружка окна');
+      await dragFrom(h.page, right.x, right.y, -20);
       const b = await state(h.page);
-      h.near(b.to - a.to, 60 / (52 / 60), 10, 'правый край не поехал за ручкой');
+      h.near(b.to - a.to, -20 / a.scale, 16, 'правый край не поехал за кружком');
       h.eq(b.from, a.from, 'перенос правого края сдвинул левый');
-      const left = await handlePoint(h.page, 'l');
-      h.ok(!!left, 'нет левой ручки окна');
-      await dragFrom(h.page, left.x, left.y, -45);
+      const left = await knobPoint(h.page, 'l');
+      h.ok(!!left, 'нет левого кружка окна');
+      await dragFrom(h.page, left.x, left.y, -20);
       const c = await state(h.page);
-      h.near(c.from - b.from, -45 / (52 / 60), 10, 'левый край не поехал за ручкой');
+      h.near(c.from - b.from, -20 / a.scale, 16, 'левый край не поехал за кружком');
       h.eq(c.to, b.to, 'перенос левого края сдвинул правый');
     },
   },
   {
-    name: 'окно: короче часа не бывает',
+    name: 'окно: короче трёх часов не бывает',
     run: async (h) => {
       await h.go('/');
-      await h.waitFor(() => !!document.querySelector('.rband .rh.r'), 15000, 'ручки окна');
-      await sleep(700);
+      await h.waitFor(() => !!document.querySelector('.rkn.r'), 15000, 'кружки окна');
       const a = await state(h.page);
-      const right = await handlePoint(h.page, 'r');
-      const dump = await h.page.evaluate(() => ({
-        body: document.body.innerHTML.length,
-        text: document.body.innerText.slice(0, 60),
-        url: location.href,
-      }));
-      h.ok(!!right, `нет правой ручки окна ${JSON.stringify(dump)}`);
+      const right = await knobPoint(h.page, 'r');
+      h.ok(!!right, 'нет правого кружка окна');
       await dragFrom(h.page, right.x, right.y, -600);
       const b = await state(h.page);
-      h.ok(b.span >= 60, `окно сжалось до ${b.span} мин, ждали минимум 60`);
+      h.ok(b.span >= 180, `окно сжалось до ${b.span} мин, ждали минимум 180`);
       h.ok(b.to <= a.to, 'правый край уехал вправо, когда его тянули влево');
+    },
+  },
+  {
+    name: 'окно: за выбранные сутки не выходит',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => !!document.querySelector('.rkn.r'), 15000, 'кружки окна');
+      const a = await state(h.page);
+      const right = await knobPoint(h.page, 'r');
+      await dragFrom(h.page, right.x, right.y, 200);
+      const b = await state(h.page);
+      h.eq(b.to, (a.dayB + 1) * 1440, 'правый край ушёл за конец суток');
+      const left = await knobPoint(h.page, 'l');
+      await dragFrom(h.page, left.x, left.y, -400);
+      const c = await state(h.page);
+      h.eq(c.from, a.dayA * 1440, 'левый край ушёл за начало суток');
     },
   },
   {
     name: 'день: выбор дня ставит окно на сутки',
     run: async (h) => {
       await h.go('/');
-      await h.waitFor(() => !!document.querySelector('.rband'), 15000, 'окно промежутка');
+      await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
       await h.click(h.page, '.days button', 2);
       await h.sleep(900);
       const s = await state(h.page);
@@ -204,10 +214,56 @@ export default [
     },
   },
   {
+    name: 'дни: протяжка отмечает все сутки подряд',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
+      const first = await h.boxOf(h.page, '.days button', 0);
+      const last = await h.boxOf(h.page, '.days button', 6);
+      const y = Math.round(first.y + first.h / 2);
+      await h.page.mouse.move(Math.round(first.x + first.w / 2), y);
+      await h.page.mouse.down();
+      await h.page.mouse.move(Math.round(last.x + last.w / 2), y, { steps: 10 });
+      await h.page.mouse.up();
+      await h.sleep(900);
+      /* с трёх суток час на ленте — два пикселя: ползунок уступает место строке периода */
+      const many = await h.page.evaluate(() => ({
+        days: [...document.querySelectorAll('.days button.on b')].map((b) => b.textContent),
+        rail: !!document.querySelector('.rail'),
+        line: document.querySelector('.mline')?.textContent ?? '',
+        clock: document.querySelector('.mhtime')?.textContent ?? '',
+      }));
+      h.eq(many.days.join(' '), '10 11 12 13 14 15 16', 'отметились не все сутки');
+      h.ok(!many.rail, 'на семи сутках остался ползунок часов');
+      h.ok(many.line.includes('7 суток'), `в строке периода «${many.line}»`);
+      h.eq(many.clock, 'весь день', 'в шапке не «весь день»');
+    },
+  },
+  {
+    name: 'лента: часы редеют с двумя сутками',
+    run: async (h) => {
+      await openDay(h, 0);
+      const one = await state(h.page);
+      h.eq(one.step, 180, 'на одном дне шаг меток');
+      h.eq(one.ticks, '00:00 03:00 06:00 09:00 12:00 15:00 18:00 21:00 00:00', 'подписи часов одного дня');
+      const a = await h.boxOf(h.page, '.days button', 0);
+      const b = await h.boxOf(h.page, '.days button', 1);
+      const y = Math.round(a.y + a.h / 2);
+      await h.page.mouse.move(Math.round(a.x + a.w / 2), y);
+      await h.page.mouse.down();
+      await h.page.mouse.move(Math.round(b.x + b.w / 2), y, { steps: 8 });
+      await h.page.mouse.up();
+      await h.sleep(800);
+      const two = await state(h.page);
+      h.eq(two.step, 360, 'на двух сутках шаг меток');
+      h.eq(two.ticks, '00:00 06:00 12:00 18:00 00:00 06:00 12:00 18:00 00:00', 'подписи часов двух суток');
+    },
+  },
+  {
     name: 'промежуток: 13–14 июля одним движением',
     run: async (h) => {
       await h.go('/');
-      await h.waitFor(() => !!document.querySelector('.rband'), 15000, 'окно промежутка');
+      await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
       const d13 = await h.boxOf(h.page, '.days button', 3);
       const d14 = await h.boxOf(h.page, '.days button', 4);
       const y = Math.round(d13.y + d13.h / 2);
@@ -224,36 +280,10 @@ export default [
     },
   },
   {
-    name: 'точка вечера: клик ставит окно на вечер',
-    run: async (h) => {
-      await h.go('/');
-      await h.waitFor(() => !!document.querySelector('.raildot'), 15000, 'лента суток');
-      const dot = await h.page.evaluate(() => {
-        const box = document.querySelector('.railscroll').getBoundingClientRect();
-        const hits = [...document.querySelectorAll('.raildot')]
-          .map((el) => ({ el, r: el.getBoundingClientRect() }))
-          .filter(({ r }) => r.x > box.x + 30 && r.x < box.x + box.width - 30);
-        const hit = hits[0];
-        if (!hit) return null;
-        return {
-          x: hit.r.x + hit.r.width / 2,
-          y: hit.r.y + hit.r.height / 2,
-          label: hit.el.getAttribute('aria-label'),
-        };
-      });
-      h.ok(!!dot, 'в поле зрения нет ни одной точки вечера');
-      await h.page.mouse.click(dot.x, dot.y);
-      await h.sleep(1100);
-      const s = await state(h.page);
-      h.eq(s.card, dot.label, 'карточка открытого вечера');
-      h.ok(s.span >= 60, `окно после точки короче часа: ${s.span}`);
-    },
-  },
-  {
     name: 'пустое окно: «к нему» возвращает на вечер',
     run: async (h) => {
       await h.go('/');
-      await h.waitFor(() => !!document.querySelector('.rband'), 15000, 'окно промежутка');
+      await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
       await h.click(h.page, '.days button', 6);
       await h.sleep(900);
       const empty = await state(h.page);
@@ -265,34 +295,40 @@ export default [
       h.ok(!s.empty, 'после «к нему» пустое состояние не ушло');
       h.ok(s.from !== 6 * 1440, 'окно осталось на пустом дне');
       h.ok(s.span >= 60, `окно после «к нему» короче часа: ${s.span}`);
+      h.ok(s.dayA !== 6, 'лента осталась на пустом дне');
     },
   },
   {
     name: 'окно: стрелка клавиатуры двигает на 15 минут',
     run: async (h) => {
       await h.go('/');
-      await h.waitFor(() => !!document.querySelector('.rband'), 15000, 'окно промежутка');
-      const box = await h.boxOf(h.page, '.railscroll');
-      await h.page.mouse.click(box.x + 6, box.y + 62);
+      await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
+      await h.page.evaluate(() => document.querySelector('.rail').focus());
       const a = await state(h.page);
       await h.page.keyboard.press('ArrowRight');
-      await h.sleep(700);
+      await h.sleep(500);
       const b = await state(h.page);
       h.near(b.from - a.from, 15, 6, 'шаг стрелки клавиатуры');
+      h.eq(b.span, a.span, 'стрелка растянула окно');
     },
   },
   {
-    name: 'лента: свайп пальцем едет, окно стоит',
+    name: 'лента: ничего не прокручивается',
     run: async (h) => {
       await h.go('/');
-      await h.waitFor(() => !!document.querySelector('.rband'), 15000, 'окно промежутка');
+      await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
       const a = await state(h.page);
-      const box = await h.boxOf(h.page, '.railscroll');
-      await h.touchSwipe(box, -220);
+      const width = await h.page.evaluate(() => {
+        const el = document.querySelector('.rail');
+        return { sw: el.scrollWidth, cw: el.clientWidth, doc: document.documentElement.scrollWidth };
+      });
+      h.ok(width.sw <= width.cw + 1, `лента шире экрана: ${width.sw} против ${width.cw}`);
+      const box = await h.boxOf(h.page, '.rail');
+      /* свайп по подписям часов: двигать тут нечего, окно должно стоять */
+      await h.touchSwipe(box, -200, 34);
       const b = await state(h.page);
-      h.ok(b.scroll - a.scroll >= 150, `палец сдвинул ленту на ${b.scroll - a.scroll} px, ждали ≥150`);
-      h.eq(b.from, a.from, 'свайп ленты утащил окно');
-      h.eq(b.to, a.to, 'свайп ленты утащил окно');
+      h.eq(b.from, a.from, 'свайп по ленте утащил окно');
+      h.eq(b.to, a.to, 'свайп по ленте утащил окно');
     },
   },
   {

@@ -23,7 +23,7 @@ const ctx = {
   click,
   boxOf,
   dragX: (box, dx, yInSet) => dragX(page, box, dx, yInSet),
-  touchSwipe: (box, dx) => touchSwipe(page, box, dx),
+  touchSwipe: (box, dx, yInSet) => touchSwipe(page, box, dx, yInSet),
   pinch: (spot, from, to) => pinch(page, spot, from, to),
   hold: (x, y, ms) => hold(page, x, y, ms),
   waitFor: (fn, timeout, label) => waitFor(page, fn, timeout, label),
