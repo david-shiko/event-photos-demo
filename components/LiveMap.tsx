@@ -6,6 +6,7 @@ import Supercluster from 'supercluster';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { asset, plural, type MapEvent } from '@/lib/data';
+import { loadStyle } from '@/lib/mapstyle';
 
 export type Blank = { lat: number; lng: number };
 
@@ -189,9 +190,12 @@ export default function LiveMap({
 
       maplibregl.setWorkerUrl(asset('/maplibre-gl-worker.mjs'));
 
+      /* подложка: открытый стиль openfreemap, перекрашенный в светлую привычную схему */
+      const style = await loadStyle(STYLE);
+
       const m = new maplibregl.Map({
         container: box.current,
-        style: STYLE,
+        style,
         center: CENTER,
         zoom: 12.6,
         attributionControl: false,

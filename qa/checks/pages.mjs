@@ -203,9 +203,22 @@ export default [
       const venue = await h.page.$eval('.evenue', (el) => el.getAttribute('href') ?? '');
       h.ok(venue.includes('pin=7kd2qf9xm'), `адрес ведёт не на пин вечера: «${venue}»`);
       const count = (await h.page.$eval('.plink', (el) => el.textContent ?? '')).trim();
+      /* уходили с карты через строку списка: вернувшись по адресу вечера, список
+         не должен накрыть пин, к которому ведёт ссылка */
+      await h.page.evaluate(() => sessionStorage.setItem('ep:map-list', '1'));
       await h.click(h.page, '.evenue');
       await h.sleep(700);
       h.ok(h.page.url().includes('pin=7kd2qf9xm'), 'адрес вечера не открыл карту на этом вечере');
+      /* и карта правда встаёт на пин: карточка вечера раскрыта, список её не накрывает */
+      await h.waitFor(() => !!document.querySelector('.pincard'), 25000, 'карточка пина с адреса вечера');
+      const card = await h.page.evaluate(() => ({
+        title: document.querySelector('.pincard')?.textContent ?? '',
+        list: !!document.querySelector('.mlist, .msheet'),
+      }));
+      h.ok(card.title.includes('Свадьба Ани'), `на пине не тот вечер: «${card.title.slice(0, 40)}»`);
+      h.ok(!card.list, 'список карты накрыл пин, к которому вели по адресу');
+      const kept = await h.page.evaluate(() => sessionStorage.getItem('ep:map-list'));
+      h.ok(!kept, 'метка «вернуться в список» пережила приход по адресу вечера');
       await h.go('/e/7kd2qf9xm/');
       await h.waitFor(() => !!document.querySelector('.plink'), 15000, 'счётчик людей');
       await h.click(h.page, '.plink');
@@ -214,6 +227,39 @@ export default [
       h.eq(head, count, 'в шапке гостей другое число, чем на вечере');
       const named = await h.page.evaluate(() => document.querySelectorAll('.grow:not(.anon)').length);
       h.ok(named > 0, 'в списке гостей никто не представился');
+    },
+  },
+  {
+    name: 'моменты: назад закрывает сетку, вечер остаётся на месте',
+    run: async (h) => {
+      await h.go('/e/7kd2qf9xm/');
+      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 15000, 'моменты');
+      await h.click(h.page, '.erow');
+      await h.waitFor(() => !!document.querySelector('.eghead'), 8000, 'сетка момента');
+      /* кнопка в шапке сетки — тот же шаг назад, что и системная */
+      await h.click(h.page, '.eghead .grb');
+      await h.sleep(700);
+      const byButton = await h.page.evaluate(() => ({
+        grid: !!document.querySelector('.eghead'),
+        list: !!document.querySelector('.elist'),
+        path: location.pathname,
+      }));
+      h.ok(!byButton.grid, 'кнопка «назад» в моментах не закрыла сетку');
+      h.ok(byButton.list, 'после «назад» из моментов не вернулся список моментов');
+      h.ok(byButton.path.includes('/e/7kd2qf9xm'), `кнопка «назад» увела с вечера: ${byButton.path}`);
+      /* системная кнопка браузера ведёт себя так же: закрывает сетку, а не уводит */
+      await h.click(h.page, '.erow');
+      await h.waitFor(() => !!document.querySelector('.eghead'), 8000, 'сетка момента');
+      await h.page.goBack();
+      await h.sleep(700);
+      const byHistory = await h.page.evaluate(() => ({
+        grid: !!document.querySelector('.eghead'),
+        list: !!document.querySelector('.elist'),
+        path: location.pathname,
+      }));
+      h.ok(!byHistory.grid, 'системная «назад» не закрыла сетку момента');
+      h.ok(byHistory.list, 'системная «назад» не вернула список моментов');
+      h.ok(byHistory.path.includes('/e/7kd2qf9xm'), `системная «назад» увела с вечера: ${byHistory.path}`);
     },
   },
   {

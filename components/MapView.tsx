@@ -52,10 +52,10 @@ export default function MapView() {
      «назад» возвращает на тот экран, откуда пришли, а не на голую карту */
   useEffect(() => {
     try {
-      if (sessionStorage.getItem('ep:map-list') === '1') {
-        sessionStorage.removeItem('ep:map-list');
-        setList(true);
-      }
+      const restore = sessionStorage.getItem('ep:map-list') === '1';
+      sessionStorage.removeItem('ep:map-list');
+      /* пришли по адресу вечера (?pin=…) — показываем пин, а не список поверх него */
+      if (restore && !new URLSearchParams(window.location.search).get('pin')) setList(true);
     } catch {
       /* приватный режим: карта откроется как обычно */
     }

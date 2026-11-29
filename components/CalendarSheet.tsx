@@ -60,10 +60,14 @@ export default function CalendarSheet({ a, b, count, onApply, onClose }: Props) 
   };
 
   const tap = (i: number) => {
-    if (i === dayA && i === dayB) return;
-    /* второй день рядом — расширяем; далёкий тап переносит окно на этот день */
-    if (i === dayB + 1) putDays(dayA, i);
-    else if (i === dayA - 1) putDays(i, dayB);
+    /* первый тап ставит начало, второй — конец, даже если между ними неделя */
+    if (dayA === dayB) {
+      if (i === dayA) return;
+      putDays(dayA, i);
+      return;
+    }
+    if (i < dayA) putDays(i, dayB);
+    else if (i > dayB) putDays(dayA, i);
     else putDays(i, i);
   };
 
@@ -200,8 +204,7 @@ export default function CalendarSheet({ a, b, count, onApply, onClose }: Props) 
           if (!d || d.id !== e.pointerId) return;
           let i = idxAt(e.clientX, e.clientY);
           if (i < 0 || i === d.a && !d.moved) return;
-          /* тянем только к соседнему дню: 48 часов — потолок окна */
-          if (Math.abs(i - d.a) > 1) i = d.a + Math.sign(i - d.a);
+          /* тянем на любой день: окно не ограничено парой суток */
           if (i === dayB && i === dayA) return;
           d.moved = true;
           putDays(d.a, i);

@@ -42,6 +42,9 @@ export default function EventView({ id }: { id: string }) {
   /* кадры, которые гость правда залил: лежат в IndexedDB, а не в памяти вкладки */
   const [uploads, setUploads] = useState<Photo[]>([]);
   const feed = useRef<HTMLDivElement | null>(null);
+  /* моменты — экран поверх вечера: свой шаг истории, чтобы «назад» закрывал их,
+     а не уводил на карту со списком */
+  const steps = useRef(0);
   const { done: copied, copy } = useCopy();
 
   useEffect(() => {
@@ -113,7 +116,7 @@ export default function EventView({ id }: { id: string }) {
       else if (selecting) {
         setSelecting(false);
         setPicked([]);
-      } else if (view === 'grid') setView('list');
+      } else if (view === 'grid') closeMoment();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -151,8 +154,35 @@ export default function EventView({ id }: { id: string }) {
   const openMoment = (m: string | null) => {
     setMomentId(m);
     setView('grid');
+    try {
+      history.pushState({ moment: m }, '', window.location.href);
+      steps.current += 1;
+    } catch {
+      /* история недоступна — закроем кнопкой */
+    }
     requestAnimationFrame(() => feed.current?.scrollTo({ top: 0 }));
   };
+
+  /* «назад» из моментов: шаг истории закрывает сетку, а не уводит на прошлый экран */
+  const closeMoment = () => {
+    if (steps.current > 0) {
+      history.back();
+      return;
+    }
+    setView('list');
+    setMomentId(null);
+  };
+
+  useEffect(() => {
+    const onPop = () => {
+      if (view !== 'grid') return;
+      steps.current = Math.max(0, steps.current - 1);
+      setView('list');
+      setMomentId(null);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [view]);
 
   if (event.state === 'draft') {
     return (
@@ -252,8 +282,8 @@ export default function EventView({ id }: { id: string }) {
       {view === 'grid' && (
         <>
           <div className="eghead">
-            <button className="grb" onClick={() => setView('list')}>
-              ‹ Моменты
+            <button className="grb" onClick={closeMoment}>
+              ‹ Назад
             </button>
             <b>{active?.label ?? 'Все кадры'}</b>
             <span>{frames(list.length)}</span>

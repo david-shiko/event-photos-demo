@@ -444,6 +444,47 @@ export default [
     },
   },
   {
+    name: 'календарь: окно тянется на любой день, а не на два',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
+      await h.click(h.page, '.days button.cal');
+      await h.waitFor(() => !!document.querySelector('.calgrid'), 6000, 'календарь');
+      const cell = (t) =>
+        h.page.evaluate((txt) => {
+          const el = [...document.querySelectorAll('.calgrid button')].find((b) => b.textContent.trim() === txt);
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        }, t);
+      /* два тапа в разные концы недели: 10 и 15 июля */
+      const a = await cell('10');
+      const b = await cell('15');
+      h.ok(!!a && !!b, 'в календаре нет 10 и 15 июля');
+      await h.page.mouse.click(a.x, a.y);
+      await h.sleep(300);
+      await h.page.mouse.click(b.x, b.y);
+      await h.sleep(400);
+      const days = await h.page.evaluate(() => {
+        const w = document.querySelector('.calwrap');
+        return [w.dataset.dayA, w.dataset.dayB];
+      });
+      h.eq(days.join('-'), '0-5', 'второй тап не растянул окно на шесть дней');
+      /* протяжка мышью через всю сетку тоже не должна упираться в двое суток */
+      const c12 = await cell('12');
+      await h.page.mouse.move(c12.x, c12.y);
+      await h.page.mouse.down();
+      await h.page.mouse.move(b.x, b.y, { steps: 10 });
+      await h.page.mouse.up();
+      await h.sleep(400);
+      const drag = await h.page.evaluate(() => {
+        const w = document.querySelector('.calwrap');
+        return [w.dataset.dayA, w.dataset.dayB];
+      });
+      h.eq(drag.join('-'), '2-5', 'протяжка по календарю упёрлась в два дня');
+    },
+  },
+  {
     name: 'календарь: месяц листается, колесо не тянет лист',
     run: async (h) => {
       await h.go('/');
@@ -819,13 +860,19 @@ export default [
       const s = await h.page.evaluate(() => {
         const rows = [...document.querySelectorAll('.mlist .mrow')];
         const avs = rows.map((r) => r.querySelector('.mav'));
+        const first = avs[0]?.getBoundingClientRect();
         return {
           rows: rows.length,
           pics: avs.filter((a) => a && /url\(/.test(a.getAttribute('style') ?? '')).length,
+          w: Math.round(first?.width ?? 0),
+          h: Math.round(first?.height ?? 0),
         };
       });
       h.ok(s.rows > 0, 'в списке нет строк');
       h.eq(s.pics, s.rows, 'не у всех строк есть аватар вечера');
+      /* сорок один был мелким: +25% к нему — пятьдесят один */
+      h.near(s.w, 51, 1, 'ширина аватара в списке');
+      h.near(s.h, 51, 1, 'высота аватара в списке');
     },
   },
   {

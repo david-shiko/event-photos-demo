@@ -426,10 +426,10 @@
 .mrow:active { background: #f7f4ee; }
 /* аватар вечера в списке: та же обложка, что на пине, — строка узнаётся без чтения */
 .mrow .mav {
-  width: 41px;
-  height: 41px;
+  width: 51px;
+  height: 51px;
   flex: none;
-  border-radius: 12px;
+  border-radius: 15px;
   background-size: cover;
   background-position: center;
   background-color: #eae5da;
