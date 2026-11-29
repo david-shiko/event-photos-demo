@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { DAYS } from '@/lib/data';
 
 const CAL_ICON = (
@@ -13,10 +13,8 @@ const CAL_ICON = (
   </svg>
 );
 
-/* Подсказка нужна один раз: дальше человек уже знает, что по дням можно вести. */
-const HINT_KEY = 'ep-days-hint';
-
-/* Полоса дней: тап — одни сутки, палец поперёк — сколько угодно суток подряд.
+/* Полоса дней: тап — одни сутки, палец поперёк — не больше двух подряд.
+   Двое суток — это максимум окна: 48 часов.
    Календарь справа открывает те же даты месяцем: лента и он меняют одно окно. */
 export default function DayStrip({
   days,
@@ -32,25 +30,6 @@ export default function DayStrip({
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ a: number; b: number; id: number } | null>(null);
   const moved = useRef(false);
-  const [hint, setHint] = useState(false);
-
-  useEffect(() => {
-    try {
-      setHint(!localStorage.getItem(HINT_KEY));
-    } catch {
-      setHint(true);
-    }
-  }, []);
-
-  const seen = () => {
-    if (!hint) return;
-    setHint(false);
-    try {
-      localStorage.setItem(HINT_KEY, '1');
-    } catch {
-      /* приватный режим — подсказка просто покажется ещё раз */
-    }
-  };
 
   /* День ищем по горизонтали: ряд может поехать вверх-вниз прямо под пальцем
      (подсказка исчезла, лента уступила место периоду), и тогда хит-тест
@@ -86,9 +65,11 @@ export default function DayStrip({
         onPointerMove={(e) => {
           const d = drag.current;
           if (!d || d.id !== e.pointerId) return;
-          const hit = indexAt(e.clientX, e.clientY);
+          let hit = indexAt(e.clientX, e.clientY);
           if (hit == null) return;
           if (hit === d.b) return;
+          /* дальше соседних суток не тянем: окно не длиннее 48 часов */
+          if (Math.abs(hit - d.a) > 1) hit = d.a + Math.sign(hit - d.a);
           if (!moved.current) {
             moved.current = true;
             try {
@@ -104,7 +85,6 @@ export default function DayStrip({
           const d = drag.current;
           if (!d || d.id !== e.pointerId) return;
           drag.current = null;
-          if (moved.current) seen();
           try {
             (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
           } catch {
@@ -125,7 +105,6 @@ export default function DayStrip({
               aria-pressed={on}
               onClick={() => {
                 if (moved.current) return;
-                seen();
                 onPick(i);
               }}
             >
@@ -138,9 +117,6 @@ export default function DayStrip({
           {CAL_ICON}
         </button>
       </div>
-      {hint && !many && (
-        <div className="dhint">проведите по дням, чтобы взять несколько подряд</div>
-      )}
     </div>
   );
 }

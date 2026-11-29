@@ -45,7 +45,8 @@ export default function CalendarSheet({ a, b, count, onApply, onClose }: Props) 
   /* дни меняются только вместе: окно всегда подряд, без дыр */
   const putDays = (x: number, y: number) => {
     const lo = Math.min(x, y);
-    const hi = Math.max(x, y);
+    /* окно не длиннее 48 часов: дальше второго дня не тянем */
+    const hi = Math.min(Math.max(x, y), lo + 1);
     setDayA(lo);
     setDayB(hi);
     const g = lo === hi ? 180 : 360;
@@ -61,9 +62,10 @@ export default function CalendarSheet({ a, b, count, onApply, onClose }: Props) 
 
   const tap = (i: number) => {
     if (i === dayA && i === dayB) return;
-    /* тап — второй угол: позже начала тянет конец, раньше — начало */
-    if (i >= dayA) putDays(dayA, i);
-    else putDays(i, dayB);
+    /* второй день рядом — расширяем; далёкий тап переносит окно на этот день */
+    if (i === dayB + 1) putDays(dayA, i);
+    else if (i === dayA - 1) putDays(i, dayB);
+    else putDays(i, i);
   };
 
   const setFrom = (m: number) => {
@@ -197,8 +199,10 @@ export default function CalendarSheet({ a, b, count, onApply, onClose }: Props) 
         onPointerMove={(e) => {
           const d = drag.current;
           if (!d || d.id !== e.pointerId) return;
-          const i = idxAt(e.clientX, e.clientY);
+          let i = idxAt(e.clientX, e.clientY);
           if (i < 0 || i === d.a && !d.moved) return;
+          /* тянем только к соседнему дню: 48 часов — потолок окна */
+          if (Math.abs(i - d.a) > 1) i = d.a + Math.sign(i - d.a);
           if (i === dayB && i === dayA) return;
           d.moved = true;
           putDays(d.a, i);

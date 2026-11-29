@@ -31,7 +31,7 @@
 }
 .maplibregl-canvas { filter: saturate(0.8) sepia(0.1) contrast(0.98); }
 
-.maplibregl-ctrl-top-right { top: 108px; right: 4px; }
+.maplibregl-ctrl-top-right { top: 50px; right: 4px; }
 .maplibregl-ctrl-group {
   background: var(--panel) !important;
   border-radius: 10px !important;
@@ -348,43 +348,105 @@
 .srow .m i { display: block; font-style: normal; font-size: 10.5px; color: var(--mut); margin-top: 2px; }
 .srow .ch { color: #b3ada2; font-size: 15px; }
 
-/* ---------- шапка карты ---------- */
-.mhead {
+/* ---------- карта: кнопка списка поверх ---------- */
+.mslist {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 4;
-  padding: 14px 16px 18px;
-  pointer-events: none;
-  background: var(--panel);
-  border-radius: 0 0 18px 18px;
-  box-shadow: 0 8px 20px rgba(20, 18, 14, 0.07);
+  top: 12px;
+  right: 4px;
+  z-index: 6;
+  height: 30px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 15px;
+  background: rgba(255, 253, 250, 0.96);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 3px 12px rgba(20, 18, 14, 0.16);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
 }
 
-.mhdate {
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #8d8a83;
+/* ---------- список событий: та же карта, но строками ---------- */
+.mlist {
+  position: relative;
+  z-index: 3;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+}
+
+.mlh {
+  position: relative;
+  flex: none;
+  height: 62px;
+  display: flex;
+  align-items: center;
+  padding: 8px 15px 0;
+}
+.mlh b { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+.mback {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11.5px;
   font-weight: 650;
+  box-shadow: 0 3px 12px rgba(20, 18, 14, 0.16);
+  cursor: pointer;
 }
-.mhrow { display: flex; align-items: flex-end; gap: 10px; margin-top: 3px; }
-.mhtime {
-  font-size: 33px;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
+
+.mlrows { flex: 1; overflow-y: auto; padding-bottom: 8px; }
+
+.mrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 15px;
+  border: 0;
+  border-top: 1px solid var(--soft);
+  background: none;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
 }
-.mhcount {
-  margin-left: auto;
-  margin-bottom: 4px;
+.mrow:active { background: #f7f4ee; }
+.mrow .tt { flex: 1; min-width: 0; }
+.mrow .tt b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mrow .tt i {
+  display: block;
+  margin-top: 2px;
+  font-style: normal;
   font-size: 11px;
-  color: #4a473f;
+  color: #8d8a83;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.mhtime.rng { font-size: 26px; letter-spacing: -0.035em; }
-.mhsub { margin-top: 5px; font-size: 10.5px; color: #8d8a83; }
+.mrow .n { flex: none; min-width: 46px; text-align: right; }
+.mrow .n b { display: block; font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.mrow .n i { display: block; margin-top: 1px; font-style: normal; font-size: 9px; color: #8d8a83; }
+.mrow .n.soon b { color: var(--mint-dark); font-size: 10.5px; }
 
 /* ---------- низ карты: карточка, дни, лента ---------- */
 .mbottom {
@@ -472,14 +534,8 @@
   cursor: pointer;
 }
 
-/* полоса дней: сколько угодно суток подряд, календарь справа */
+/* полоса дней: не больше двух суток подряд, календарь справа */
 .dwrap { position: relative; }
-.dhint {
-  padding: 0 0 4px;
-  font-size: 9.5px;
-  color: #a8a399;
-  letter-spacing: 0.01em;
-}
 .days {
   display: flex;
   gap: 2px;

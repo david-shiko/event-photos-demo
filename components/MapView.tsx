@@ -8,7 +8,7 @@ import Sheet from './Sheet';
 import DayStrip from './DayStrip';
 import TimeRail, { DAY, type Win } from './TimeRail';
 import CalendarSheet from './CalendarSheet';
-import { asset, clockOf, DAYS, eventSpan, frames, mapEvents, placeOf, plural, sources, type MapEvent } from '@/lib/data';
+import { asset, clockOf, DAYS, eventSpan, frames, mapEvents, placeOf, plural, type MapEvent } from '@/lib/data';
 import { readCreated, type Created } from '@/lib/client';
 
 const NOW = 1440 + 21 * 60 + 40; // 11 июля, 21:40 — «сейчас» в демо
@@ -44,8 +44,14 @@ export default function MapView() {
   const [blank, setBlank] = useState<Blank | null>(null);
   const [created, setCreated] = useState<Created[]>([]);
   const [cal, setCal] = useState(false);
+  const [list, setList] = useState(false);
 
   useEffect(() => setCreated(readCreated()), []);
+
+  useEffect(() => {
+    document.body.classList.toggle('map-list', list);
+    return () => document.body.classList.remove('map-list');
+  }, [list]);
 
   const all = useMemo<MapEvent[]>(
     () => [
@@ -75,10 +81,11 @@ export default function MapView() {
      карту пересобирать стопки, а маркеры — переставляться */
   const spans = useMemo(() => all.map((e) => ({ e, ...eventSpan(e) })), [all]);
   /* в окно попадает вечер, который с ним пересекается, а не только начавшийся внутри */
-  const shown = useMemo(
-    () => spans.filter((s) => s.end >= win[0] && s.start <= win[1]).map((s) => s.e),
+  const listed = useMemo(
+    () => spans.filter((s) => s.end >= win[0] && s.start <= win[1]).sort((x, y) => x.start - y.start),
     [spans, win],
   );
+  const shown = useMemo(() => listed.map((s) => s.e), [listed]);
 
   const next = spans
     .filter((s) => s.start > win[1])
@@ -87,13 +94,9 @@ export default function MapView() {
     .filter((s) => s.end < win[0])
     .sort((a, b) => b.end - a.end)[0];
 
-  const ready = shown.filter((e) => e.frames > 0);
-  const people = shown.reduce((s, e) => s + e.sources, 0);
-
   /* дни, которые трогает окно, и человеческая подпись промежутка */
   const dayA = Math.max(0, Math.min(6, Math.floor(win[0] / 1440)));
   const dayB = Math.max(0, Math.min(6, Math.floor((win[1] - 1) / 1440)));
-  const dayCount = dayB - dayA + 1;
   const whole = win[0] % 1440 === 0 && win[1] % 1440 === 0;
   const endTime = win[1] % 1440 === 0 ? '24:00' : clockOf(win[1]).time;
   const timeText = whole ? 'весь день' : `${clockOf(win[0]).time}–${endTime}`;
@@ -182,18 +185,57 @@ export default function MapView() {
           }}
         />
 
-        <div className="mhead">
-          <div className="mhdate">{dateText}</div>
-          <div className="mhrow">
-            <div className={`mhtime ${whole ? '' : 'rng'}`}>{timeText}</div>
-            <div className="mhcount">
-              {shown.length} {plural(shown.length, 'событие', 'события', 'событий')}
+
+        {!list && (
+          <button
+            className="mslist"
+            onClick={() => setList(true)}
+            aria-label={`Список событий: ${shown.length}`}
+          >
+            Список {shown.length}
+          </button>
+        )}
+
+        {list && (
+          <div className="mlist">
+            <div className="mlh">
+              <b>Список {shown.length}</b>
+              <button className="mback" onClick={() => setList(false)} aria-label="Вернуться на карту">
+                ‹ Карта
+              </button>
+            </div>
+            <div className="mlrows">
+              {listed.map(({ e }) => (
+                <button
+                  key={e.id}
+                  className="mrow"
+                  onClick={() => {
+                    setList(false);
+                    pickPin(e.id);
+                  }}
+                >
+                  <span className="tt">
+                    <b>{e.title}</b>
+                    <i>
+                      {e.when.split(', ').slice(1).join(', ') || e.when} · {e.venue}
+                    </i>
+                  </span>
+                  {e.frames > 0 ? (
+                    <span className="n">
+                      <b>{e.frames}</b>
+                      <i>{plural(e.frames, 'кадр', 'кадра', 'кадров')}</i>
+                    </span>
+                  ) : (
+                    <span className="n soon">
+                      <b>скоро</b>
+                      <i>фото ещё нет</i>
+                    </span>
+                  )}
+                </button>
+              ))}
             </div>
           </div>
-          <div className="mhsub">
-            фото готовы у {ready.length} · {sources(people)}
-          </div>
-        </div>
+        )}
 
         <div className="mbottom">
           {shown.length === 0 && (

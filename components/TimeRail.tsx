@@ -12,7 +12,7 @@ export const DAY = 1440;
 /* Окно не короче трёх часов на сутках и шести на двух: короче — кружки слипаются. */
 export const gapOf = (days: [number, number]) => ((days[1] - days[0] + 1) * DAY > DAY ? 360 : 180);
 
-/* Нажали и держим ленту — с этой стороны приезжают ещё сутки. */
+/* Нажали и держим ленту — с этой стороны приезжают вторые сутки. */
 const HOLD = 420;
 /* Дальше семи суток демо не живёт: 10–16 июля. */
 const ALL = 7 * DAY;
@@ -127,6 +127,8 @@ export default function TimeRail({
     hold.current = null;
     window.clearTimeout(h.timer);
     drag.current = null;
+    /* окно уже двое суток: третьи не приезжают, 48 часов — потолок */
+    if (days[1] > days[0]) return;
     const side = h.dir ?? (h.x < (a + b) / 2 ? 'left' : 'right');
     if (side === 'left') {
       if (a > 0) onWin(Math.max(0, a - DAY), b);
@@ -172,7 +174,7 @@ export default function TimeRail({
       data-scale={byDay ? 'day' : 'hour'}
       tabIndex={0}
       aria-label={`Промежуток ${clockOf(a).label}, ${clockOf(a).time} — ${clockOf(b).time}`}
-      aria-description="Удержите ленту слева или справа, чтобы добавить ещё сутки"
+      aria-description="Удержите ленту слева или справа, чтобы добавить вторые сутки"
       onKeyDown={(e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         e.preventDefault();

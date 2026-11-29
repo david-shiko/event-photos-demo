@@ -83,9 +83,10 @@ export const state = (page) =>
       /* пикселей на минуту: лента вжата в экран, масштаб меняется от дней */
       scale: tr.getBoundingClientRect().width / ((dayB - dayA + 1) * 1440),
       ticks: [...document.querySelectorAll('.rtick em')].map((e) => e.textContent).join(' '),
-      header: document.querySelector('.mhdate')?.textContent ?? '',
-      clock: document.querySelector('.mhtime')?.textContent ?? '',
-      count: document.querySelector('.mhcount')?.textContent ?? '',
+      listLabel: document.querySelector('.mslist')?.textContent.trim() ?? '',
+      listOpen: !!document.querySelector('.mlist'),
+      listRows: document.querySelectorAll('.mlist .mrow').length,
+      hint: !!document.querySelector('.dhint'),
       pins: document.querySelectorAll('.lpin').length,
       empty: !!document.querySelector('.mempty'),
       card: document.querySelector('.pincard .pt')?.textContent ?? null,
@@ -150,7 +151,7 @@ export default [
       const b = await state(h.page);
       h.near(b.from - wide.from, -40 / wide.scale, 16, 'окно не поехало за пальцем');
       h.eq(b.span, wide.span, 'длина окна изменилась от переноса');
-      h.ok(b.clock !== wide.clock || b.header !== wide.header, 'шапка не заметила, что окно переехало');
+      h.ok(b.sumS !== wide.sumS || b.sumB !== wide.sumB, 'строка выбора не заметила, что окно переехало');
     },
   },
   {
@@ -225,6 +226,93 @@ export default [
     },
   },
   {
+    name: 'лента: на двух сутках третьи не приезжают',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
+      const right = await knobPoint(h.page, 'r');
+      h.ok(!!right, 'нет правого кружка окна');
+      await h.hold(right.x, right.y, 700);
+      const two = await state(h.page);
+      h.eq(two.span, 28 * 60, 'после удержания окно не стало двухдневным');
+      const knob = await knobPoint(h.page, 'r');
+      h.ok(!!knob, 'нет правого кружка на двух сутках');
+      await h.hold(knob.x, knob.y, 700);
+      const three = await state(h.page);
+      h.eq(three.dayB, two.dayB, 'потолок в 48 часов не сработал: приехали третьи сутки');
+      h.eq(three.span, two.span, 'окно выросло за 48 часов');
+    },
+  },
+  {
+    name: 'карта: кнопка списка над масштабом, шапки нет',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => !!document.querySelector('.mslist'), 15000, 'кнопка списка');
+      const s = await state(h.page);
+      h.eq(s.listLabel, 'Список 27', 'на кнопке не «Список 27»');
+      h.ok(!s.hint, 'подсказка «проведите по дням» осталась');
+      const geo = await h.page.evaluate(() => {
+        const b = document.querySelector('.mslist').getBoundingClientRect();
+        const z = document.querySelector('.maplibregl-ctrl-top-right').getBoundingClientRect();
+        return {
+          b: { x: b.x, y: b.y, w: b.width, h: b.height },
+          z: { x: z.x, y: z.y },
+          head: !!document.querySelector('.mhead'),
+        };
+      });
+      h.ok(!geo.head, 'шапка карты с датой и периодом осталась');
+      h.ok(geo.b.y + geo.b.h <= geo.z.y, `кнопка не над масштабом: низ ${geo.b.y + geo.b.h}, верх масштаба ${geo.z.y}`);
+      h.ok(geo.b.x + geo.b.w > geo.z.x, 'кнопка не у правого края');
+    },
+  },
+  {
+    name: 'список: открывается поверх карты и возвращает',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => !!document.querySelector('.mslist'), 15000, 'кнопка списка');
+      await h.click(h.page, '.mslist');
+      await h.sleep(500);
+      const s = await state(h.page);
+      h.ok(s.listOpen, 'список не открылся');
+      h.eq(s.listRows, 27, 'в списке не 27 событий');
+      h.eq(s.listLabel, '', 'кнопка «Список» осталась поверх списка');
+      const geo = await h.page.evaluate(() => {
+        const l = document.querySelector('.mlist').getBoundingClientRect();
+        const d = document.querySelector('.dwrap').getBoundingClientRect();
+        return {
+          listBottom: l.bottom,
+          daysTop: d.top,
+          title: document.querySelector('.mlh b')?.textContent ?? '',
+          rows: [...document.querySelectorAll('.mlist .mrow .tt b')].slice(0, 3).map((b) => b.textContent),
+        };
+      });
+      h.ok(geo.listBottom <= geo.daysTop + 1, 'список наехал на дни');
+      h.eq(geo.title, 'Список 27', 'заголовок списка');
+      h.ok(geo.rows.length === 3, 'в списке нет строк');
+      await h.click(h.page, '.mback');
+      await h.sleep(400);
+      const back = await state(h.page);
+      h.ok(!back.listOpen, '«Карта» не закрыла список');
+      h.eq(back.listLabel, 'Список 27', 'кнопка списка не вернулась');
+    },
+  },
+  {
+    name: 'список: строка открывает вечер',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => !!document.querySelector('.mslist'), 15000, 'кнопка списка');
+      await h.click(h.page, '.mslist');
+      await h.sleep(400);
+      const first = await h.page.evaluate(() => document.querySelector('.mlist .mrow .tt b')?.textContent ?? '');
+      h.ok(!!first, 'в списке нет строк');
+      await h.click(h.page, '.mlist .mrow');
+      await h.sleep(900);
+      const s = await state(h.page);
+      h.ok(!s.listOpen, 'список остался открытым после выбора строки');
+      h.eq(s.card, first, 'карточка открылась не на этой строке');
+    },
+  },
+  {
     name: 'день: выбор дня ставит окно на сутки',
     run: async (h) => {
       await h.go('/');
@@ -234,12 +322,12 @@ export default [
       const s = await state(h.page);
       h.eq(s.from, 2 * 1440, 'начало суток в окне');
       h.eq(s.to, 3 * 1440, 'конец суток в окне');
-      h.ok(s.header.includes('12 июля'), `в шапке «${s.header}», ждали 12 июля`);
-      h.eq(s.clock, 'весь день', 'в шапке не «весь день»');
+      h.ok(s.sumB.includes('12 июля'), `в строке выбора «${s.sumB}», ждали 12 июля`);
+      h.ok(s.sumS.startsWith('весь день'), `в строке выбора «${s.sumS}»`);
     },
   },
   {
-    name: 'дни: протяжка отмечает все сутки подряд',
+    name: 'дни: протяжка берёт не больше двух суток',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
@@ -251,21 +339,14 @@ export default [
       await h.page.mouse.move(Math.round(last.x + last.w / 2), y, { steps: 10 });
       await h.page.mouse.up();
       await h.sleep(900);
-      /* и на семи сутках лента остаётся: на ней уже дни, а не часы */
-      const many = await h.page.evaluate(() => ({
-        days: [...document.querySelectorAll('.days button.on b')].map((b) => b.textContent),
-        rail: !!document.querySelector('.rail'),
-        scale: document.querySelector('.rail')?.dataset.scale,
-        ticks: [...document.querySelectorAll('.rtick em')].map((e) => e.textContent).join(' '),
-        sum: document.querySelector('.msum')?.textContent ?? '',
-        clock: document.querySelector('.mhtime')?.textContent ?? '',
-      }));
-      h.eq(many.days.join(' '), '10 11 12 13 14 15 16', 'отметились не все сутки');
-      h.ok(many.rail, 'на семи сутках пропала лента: она должна быть видна всегда');
-      h.eq(many.scale, 'day', 'на семи сутках лента считает часы, а не дни');
-      h.eq(many.ticks, '10 11 12 13 14 15 16', 'подписи дней на семи сутках');
-      h.ok(many.sum.includes('7 суток'), `в строке выбора «${many.sum}»`);
-      h.eq(many.clock, 'весь день', 'в шапке не «весь день»');
+      const on = await h.page.$$eval('.days button.on b', (els) => els.map((e) => e.textContent).join(' '));
+      h.eq(on, '10 11', 'протяжка через всю неделю взяла больше двух суток');
+      const s = await state(h.page);
+      h.eq(s.from, 0, 'начало окна');
+      h.eq(s.to, 2 * 1440, 'конец окна: ждали 48 часов, а не 168');
+      h.eq(s.slots, 48, 'на двух сутках часовых делений');
+      h.eq(s.step, 360, 'на двух сутках шаг подписей');
+      h.ok(s.sumS.includes('2 суток'), `в строке выбора «${s.sumS}»`);
     },
   },
   {
@@ -291,7 +372,7 @@ export default [
     },
   },
   {
-    name: 'дни: палец по полосе берёт несколько суток',
+    name: 'дни: палец по полосе берёт не больше двух суток',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
@@ -312,7 +393,7 @@ export default [
       await cdp.detach();
       await h.sleep(900);
       const on = await h.page.$$eval('.days button.on b', (els) => els.map((e) => e.textContent).join(' '));
-      h.eq(on, '13 14 15', 'палец по дням отметил не те сутки');
+      h.eq(on, '13 14', 'палец по дням взял больше двух суток');
     },
   },
   {
@@ -424,8 +505,8 @@ export default [
       const s = await state(h.page);
       h.eq(s.from, 3 * 1440, 'начало промежутка');
       h.eq(s.to, 5 * 1440, 'конец промежутка');
-      h.ok(s.header.includes('13–14 июля'), `в шапке «${s.header}», ждали 13–14 июля`);
-      h.eq(s.clock, 'весь день', 'в шапке не «весь день»');
+      h.ok(s.sumB.includes('13–14 июля'), `в строке выбора «${s.sumB}», ждали 13–14 июля`);
+      h.ok(s.sumS.startsWith('весь день'), `в строке выбора «${s.sumS}»`);
     },
   },
   {
@@ -437,7 +518,7 @@ export default [
       await h.sleep(900);
       const empty = await state(h.page);
       h.ok(empty.empty, 'на пустом дне показана карточка вечера, а не «пока пусто»');
-      h.ok(empty.header.includes('16 июля'), `в шапке «${empty.header}»`);
+      h.ok(empty.sumB.includes('16 июля'), `в строке выбора «${empty.sumB}»`);
       await h.click(h.page, '.mempty button');
       await h.sleep(1100);
       const s = await state(h.page);
@@ -485,13 +566,12 @@ export default [
       await dragFrom(h.page, right.x, right.y, -40);
       const b = await state(h.page);
       h.ok(b.sumS !== a.sumS, `длина в строке не поменялась: «${b.sumS}»`);
-      h.ok(b.sumS.startsWith(b.clock), `строка выбора разошлась с шапкой: «${b.sumS}» против «${b.clock}»`);
       await h.click(h.page, '.msum .rst');
       await h.sleep(700);
       const c = await state(h.page);
       h.eq(c.sumB, '11 июля, пт', 'сброс вернул не ту дату');
       h.eq(c.sumS, '19:40–23:40 · 4 ч', 'сброс вернул не то окно');
-      h.eq(c.header.includes('11 июля'), true, `сброс вернул не 11 июля: «${c.header}»`);
+      h.ok(c.sumB.includes('11 июля'), `сброс вернул не 11 июля: «${c.sumB}»`);
     },
   },
   {
@@ -578,13 +658,12 @@ export default [
     },
   },
   {
-    name: 'шапка и панель закрывают пины, но не стирают их',
+    name: 'панель закрывает пины, но не стирает их',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => document.querySelectorAll('.lpin, .lstack').length > 0, 45000, 'пины');
       const stat = () =>
         h.page.evaluate(() => {
-          const head = document.querySelector('.mhead').getBoundingClientRect();
           const foot = document.querySelector('.mbottom').getBoundingClientRect();
           /* кнопки зума и меню тоже закрывают карту — это нормальный слой интерфейса */
           const controls = [...document.querySelectorAll('.maplibregl-ctrl')].map((c) => c.getBoundingClientRect());
@@ -603,7 +682,7 @@ export default [
               out.outside++;
               continue;
             }
-            if (hits(head) || hits(foot)) {
+            if (hits(foot)) {
               out.coveredHeader++;
               continue;
             }
@@ -634,7 +713,7 @@ export default [
       h.ok(s.total > 0, 'на карте нет ни одного пина');
       h.eq(s.zero, 0, 'пинов нулевого размера (спрятаны стилями, а не закрыты панелью)');
       h.eq(s.dead, 0, 'видимых пинов, по которым не попасть курсором');
-      h.ok(s.coveredHeader > 0, 'не удалось завести пин под шапку или панель — проверка ничего не проверила');
+      h.ok(s.coveredHeader > 0, 'не удалось завести пин под панель — проверка ничего не проверила');
     },
   },
   {
