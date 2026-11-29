@@ -107,8 +107,8 @@ export default function MapView() {
       : dayPart >= 2
         ? `${dayPart} ${plural(dayPart, 'сутки', 'суток', 'суток')}${hourPart ? ` ${hourPart} ч` : ''}`
         : minPart === 0
-          ? `${hourPart} ч`
-          : `${hourPart} ч ${minPart} мин`;
+          ? `${mins / 60} ч`
+          : `${Math.floor(mins / 60)} ч ${minPart} мин`;
   const dateText =
     dayA === dayB
       ? `${DAYS[dayA].label}, ${DAYS[dayA].dow}`
