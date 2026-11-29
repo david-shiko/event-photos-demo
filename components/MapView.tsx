@@ -149,28 +149,30 @@ export default function MapView() {
   const place = blank ? placeOf(blank) : null;
 
   /* Дни — диапазон: первый тап ставит день целиком, второй закрывает второй конец.
-     Тап по единственному полному дню снимает выбор: остаётся вся неделя.
-     Тап при готовом диапазоне начинает новый — дыры в середине не поддерживаем. */
+     У готового диапазона край снимается тапом по нему, соседний день добавляется,
+     середина начинает новый выбор. Повторный тап по единственному дню снимает выбор —
+     остаётся вся неделя. Дырки в середине не поддерживаем: два периода — это два поиска. */
   const pickDay = (i: number) => {
-    const wholeDay = win[0] === i * DAY && win[1] === (i + 1) * DAY;
-    /* окно с улицы (19:40–23:40) — ещё не выбранный день: первый тап берёт день целиком,
-       а не тянет диапазон от случайной даты «сейчас» */
-    const aligned = win[0] % DAY === 0 && win[1] % DAY === 0;
-    if (!aligned) {
+    /* окно «сейчас ±2 часа» — ещё не выбранный день: первый тап берёт день целиком,
+       а не тянет диапазон от случайной даты */
+    if (win[0] === OPEN[0] && win[1] === OPEN[1]) {
       setWin([i * DAY, (i + 1) * DAY]);
       return;
     }
-    if (dayA === dayB && dayA === i) {
+    if (dayA === dayB) {
+      if (i !== dayA) {
+        setWin([Math.min(i, dayA) * DAY, (Math.max(i, dayA) + 1) * DAY]);
+        return;
+      }
+      const wholeDay = win[0] === i * DAY && win[1] === (i + 1) * DAY;
       setWin(wholeDay ? [0, END] : [i * DAY, (i + 1) * DAY]);
       return;
     }
-    if (dayA === dayB) {
-      const a = Math.min(i, dayA);
-      const b = Math.max(i, dayA);
-      setWin([a * DAY, (b + 1) * DAY]);
-      return;
-    }
-    setWin([i * DAY, (i + 1) * DAY]);
+    if (i < dayA) setWin([i * DAY, (dayB + 1) * DAY]);
+    else if (i > dayB) setWin([dayA * DAY, (i + 1) * DAY]);
+    else if (i === dayA) setWin([(dayA + 1) * DAY, (dayB + 1) * DAY]);
+    else if (i === dayB) setWin([dayA * DAY, dayB * DAY]);
+    else setWin([i * DAY, (i + 1) * DAY]);
   };
 
   const createHere = () => {
