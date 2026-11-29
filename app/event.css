@@ -350,7 +350,6 @@
 }
 .pre .prea a.p { background: var(--ink); color: #fff; }
 .pre .prea a.ghost2 { background: var(--soft); color: #26282c; }
-.pre .prh { font-size: 11px; color: #8d8a83; line-height: 1.5; margin-top: 14px; }
 .dot-wait { width: 6px; height: 6px; border-radius: 50%; background: #d9a13b; display: inline-block; }
 
 /* ---------- не найдено ---------- */
@@ -371,15 +370,10 @@
 .lb .rb { width: 44px; height: 44px; }
 
 /* ---------- «что дальше» на пустом вечере ---------- */
-.pre .steps3 { margin-top: 18px; border-top: 1px solid var(--soft); }
-.pre .steps3 .s3 { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--soft); }
-.pre .steps3 i {
-  flex: none; width: 19px; height: 19px; border-radius: 50%; background: var(--chip); color: #4a473f;
-  display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700;
-  font-style: normal; margin-top: 1px;
-}
-.pre .steps3 .t3 { font-size: 12px; font-weight: 600; }
-.pre .steps3 .d3 { font-size: 10.5px; color: var(--mut); line-height: 1.4; margin-top: 1px; }
+/* QR стоит сразу под ссылкой: фотограф печатает его на карточках в день съёмки,
+   а не через три недели, когда приедет пул */
+.pre .preq { margin-top: 14px; display: flex; justify-content: center; }
+.pre .preq img { border-radius: 12px; background: var(--panel); padding: 6px; }
 
 /* ---------- почему не нашлось ---------- */
 .miss .why { margin-top: 20px; text-align: left; border-top: 1px solid var(--soft); }

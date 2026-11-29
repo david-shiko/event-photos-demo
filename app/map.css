@@ -108,25 +108,23 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* название — часть пина: висит под кружком вплотную (2 px), чтобы не занимать карту.
-   Ширина и три строки заданы здесь, символы режет JS: длинный заголовок не спамит карту. */
-.lpin .nm {
+/* Подпись — тёмная плашка: белая сливалась с улицами и зеленью, а тёмная читается
+   и на карте, и рядом с чёрным кружком стопки. Край плашки совпадает с краем кружка:
+   смещение считается от центра маркера и радиуса, поэтому зазора нет ни с одной стороны. */
+.lpin .nm,
+.lstack .nm {
   position: absolute;
   left: 50%;
-  top: calc(var(--pin, 52px) + 4px);
+  top: calc(50% + var(--pin, 52px) / 2);
   transform: translateX(-50%);
   width: max-content;
-  max-width: 140px;
-  /* без полей: подпись касается кружка, зазора нет */
-  padding: 0;
-  border-radius: 5px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  box-shadow: 0 3px 10px rgba(20, 18, 14, 0.13);
-  color: var(--ink);
-  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: rgba(26, 24, 20, 0.86);
+  border: 0;
+  box-shadow: 0 4px 14px rgba(20, 18, 14, 0.3);
+  color: #fff;
   font-weight: 600;
-  line-height: 1.26;
   letter-spacing: -0.005em;
   text-align: center;
   white-space: normal;
@@ -136,12 +134,24 @@
   -webkit-line-clamp: 3;
   transition: opacity 0.15s;
 }
+.lpin .nm { max-width: 140px; font-size: 10.5px; line-height: 1.26; }
+.lstack .nm {
+  max-width: 152px;
+  font-size: 10px;
+  line-height: 1.3;
+  text-align: left;
+  /* строки столбика идут подряд: обрезка в три строки — только у названия пина */
+  display: block;
+  -webkit-line-clamp: none;
+}
 
 /* подпись уступает соседям: в каждой группе место занимает первая (флаг ставит JS) */
-.lpin .nm.nm-off { opacity: 0; pointer-events: none; }
-/* сторона подписи — как text-variable-anchor: JS выбирает ту, где меньше наложений */
+.lpin .nm.nm-off, .lstack .nm.nm-off { opacity: 0; pointer-events: none; }
+/* сторона подписи — как text-variable-anchor: JS выбирает ту, где меньше наложений.
+   Все четыре стороны считаются от центра: у пина коробка на 8 px больше кружка,
+   у стопки равна кружку — формула одна. */
 .lpin .nm.nm-r, .lstack .nm.nm-r {
-  left: 100%;
+  left: calc(50% + var(--pin, 52px) / 2);
   right: auto;
   top: 50%;
   bottom: auto;
@@ -150,7 +160,7 @@
 }
 .lpin .nm.nm-l, .lstack .nm.nm-l {
   left: auto;
-  right: 100%;
+  right: calc(50% + var(--pin, 52px) / 2);
   top: 50%;
   bottom: auto;
   transform: translateY(-50%);
@@ -159,14 +169,10 @@
 .lpin .nm.nm-t, .lstack .nm.nm-t {
   left: 50%;
   top: auto;
-  bottom: 100%;
+  bottom: calc(50% + var(--pin, 52px) / 2);
   transform: translateX(-50%);
+  text-align: center;
 }
-/* у одиночного пина кнопка на 8 px больше кружка: 4 px от края кнопки — это край кружка,
-   подпись касается его без зазора. */
-.lpin .nm.nm-r { left: calc(100% - 4px); }
-.lpin .nm.nm-l { right: calc(100% - 4px); }
-.lpin .nm.nm-t { bottom: calc(100% - 4px); }
 
 .lpin.on .pc { border-color: var(--ink); }
 .lpin.on { z-index: 500; }
@@ -204,26 +210,6 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
-/* подпись стопки — список вечеров в столбик: видно, что внутри, не открывая лист */
-.lstack .nm {
-  position: absolute;
-  left: 50%;
-  /* вплотную к кольцу: зазора нет */
-  top: var(--pin, 52px);
-  transform: translateX(-50%);
-  max-width: 152px;
-  padding: 0;
-  border-radius: 6px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  box-shadow: 0 3px 10px rgba(20, 18, 14, 0.13);
-  color: var(--ink);
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1.3;
-  text-align: left;
-  transition: opacity 0.15s;
-}
 .lstack .nm i {
   display: block;
   font-style: normal;
@@ -231,8 +217,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.lstack .nm i.more { color: var(--mut); font-weight: 500; margin-top: 2px; }
-.lstack .nm.nm-off { opacity: 0; pointer-events: none; }
+.lstack .nm i.more {
+  color: rgba(255, 255, 255, 0.62);
+  font-weight: 500;
+  margin-top: 2px;
+  /* «ещё N» — служебная строка: стоит по центру, а не по левому краю названий */
+  text-align: center;
+}
 
 /* ---------- удержание на карте ---------- */
 /* кольцо заполняется ровно за HOLD: видно, что жест поймался, и видно где */

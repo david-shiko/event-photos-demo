@@ -39,8 +39,19 @@ export default [
       }));
       h.eq(s.tiles, 0, 'кадров в черновике');
       h.eq(s.rows, 0, 'моментов в черновике');
-      h.ok(/не (залиты|отдал|опублик)/i.test(s.text), `нет объяснения, почему пусто: ${s.text.slice(0, 90)}`);
+      h.ok(/ещё в обработке/i.test(s.text), `нет честного «ещё в обработке»: ${s.text.slice(0, 90)}`);
       h.ok(!/168|96/.test(s.text), 'в черновике остались числа из воздуха');
+      /* ссылка и QR отдаются с первого дня: печатать карточки можно до съёмки */
+      const share = await h.page.evaluate(() => ({
+        link: document.querySelector('.prel span')?.textContent ?? '',
+        qr: !!document.querySelector('.preq img'),
+        steps: document.querySelectorAll('.steps3').length,
+        head: document.querySelector('.ph3')?.textContent ?? '',
+      }));
+      h.ok(share.link.includes('/s/'), `в черновике нет ссылки: «${share.link}»`);
+      h.ok(share.qr, 'в черновике нет QR');
+      h.eq(share.steps, 0, 'в черновике остались шаги «как это работает»');
+      h.eq(share.head.trim(), 'Фотографии. Ещё в обработке.', 'заголовок черновика');
     },
   },
   {
@@ -289,7 +300,7 @@ export default [
       h.eq(s.tiles, 0, 'в новом вечере сразу 168 кадров');
       h.ok(/Свадьба Маши и Кости/.test(s.text), 'созданный вечер открылся без своего названия');
       h.ok(!/Свадьба Ани/.test(s.text), 'созданный вечер открылся как чужой');
-      h.ok(/как только|кадров пока нет|кадры ещё не залиты/i.test(s.text), 'нет честного «кадров ещё нет»');
+      h.ok(/кадров пока нет|ещё в обработке/i.test(s.text), 'нет честного «кадров ещё нет»');
     },
   },
   {

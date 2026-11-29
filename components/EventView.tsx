@@ -203,6 +203,7 @@ export default function EventView({ id }: { id: string }) {
           when={`${event.date}, ${event.window}`}
           cover={event.cover}
           kind="draft"
+          shareId={event.id}
         />
       </Shell>
     );

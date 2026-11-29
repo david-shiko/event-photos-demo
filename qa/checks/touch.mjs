@@ -194,7 +194,7 @@ export default [
       h.ok(s.length > 0, 'ни на одном пине нет названия');
       for (const l of s) {
         h.ok(!l.overlap, `подпись «${l.text}» накрыла свой пин`);
-        h.ok(l.gap >= -1 && l.gap <= 14, `подпись «${l.text}» в ${l.gap} px от пина (${l.side}), ждали вплотную`);
+        h.eq(l.gap, 0, `зазор между подписью «${l.text}» и пином (${l.side})`);
         h.ok(l.w <= 162, `подпись «${l.text}» шириной ${l.w} px — расползлась по карте`);
         h.ok(l.text.length <= 41, `название в ${l.text.length} символов — не ограничили`);
         h.ok(l.h <= 52, `подпись «${l.text}» высотой ${l.h} px — строк больше трёх`);
@@ -445,10 +445,14 @@ export default [
             const rows = [...chip.querySelectorAll('i')].map((i) => (i.textContent ?? '').trim());
             const c = chip.getBoundingClientRect();
             const p = el.getBoundingClientRect();
+            const side = [...chip.classList].filter((x) => /^nm-[blrt]$/.test(x)).join(',');
+            const gap =
+              side === 'nm-t' ? p.top - c.bottom : side === 'nm-r' ? c.left - p.right : side === 'nm-l' ? p.left - c.right : c.top - p.bottom;
             return {
               off: chip.classList.contains('nm-off'),
               rows,
-              gap: Math.round(c.top - p.bottom),
+              side,
+              gap: Math.round(gap),
               w: Math.round(c.width),
             };
           })
@@ -465,7 +469,7 @@ export default [
         one.rows.every((r) => r.length > 1),
         `пустая строка в столбике: ${JSON.stringify(one.rows)}`,
       );
-      h.ok(one.gap >= -1 && one.gap <= 4, `столбик в ${one.gap} px от стопки, ждали вплотную`);
+      h.eq(one.gap, 0, 'зазор между столбиком и стопкой');
       h.ok(one.w <= 162, `столбик шириной ${one.w} px — расползся по карте`);
     },
   },
@@ -596,6 +600,74 @@ export default [
       const pay = await h.page.evaluate(() => document.querySelector('.sheet, .nv')?.innerText ?? document.body.innerText);
       h.ok(/1 год/.test(pay), 'выбранное хранение не доехало до оплаты');
       h.ok(/на карте города/.test(pay), 'выбранная видимость не доехала до оплаты');
+    },
+  },
+  {
+    name: 'подпись: тёмная плашка и «ещё» по центру',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => document.querySelectorAll('.lstack .nm i.more').length > 0, 45000, 'стопка с «ещё»');
+      await sleep(900);
+      const s = await h.page.evaluate(() => {
+        const more = document.querySelector('.lstack .nm i.more');
+        const chip = more.closest('.nm');
+        const pinChip = document.querySelector('.lpin .nm');
+        const cs = getComputedStyle(chip);
+        const pm = getComputedStyle(more);
+        const pc = pinChip ? getComputedStyle(pinChip) : null;
+        return {
+          moreAlign: pm.textAlign,
+          moreColor: pm.color,
+          bg: cs.backgroundColor,
+          color: cs.color,
+          radius: cs.borderTopLeftRadius,
+          pinBg: pc?.backgroundColor ?? '',
+          pinColor: pc?.color ?? '',
+        };
+      });
+      h.eq(s.moreAlign, 'center', '«ещё N» стоит не по центру');
+      h.eq(s.bg, 'rgba(26, 24, 20, 0.86)', 'подложка подписи стопки');
+      h.eq(s.pinBg, 'rgba(26, 24, 20, 0.86)', 'подложка подписи пина');
+      h.eq(s.color, 'rgb(255, 255, 255)', 'цвет текста на тёмной плашке');
+      h.eq(s.radius, '7px', 'скругление плашки');
+      h.ok(/rgba\(255, 255, 255, 0\.62\)/.test(s.moreColor), `«ещё N» слишком яркое: ${s.moreColor}`);
+    },
+  },
+  {
+    name: 'подпись: при зуме сторона стоит, зазор ноль',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => document.querySelectorAll('.lpin .nm').length > 1, 45000, 'пины');
+      await sleep(1200);
+      const snap = () =>
+        h.page.evaluate(() => {
+          const out = {};
+          for (const el of document.querySelectorAll('.lpin, .lstack')) {
+            const chip = el.querySelector('.nm');
+            if (!chip || getComputedStyle(chip).opacity === '0') continue;
+            const circle = el.querySelector('.pc') ?? el;
+            const c = circle.getBoundingClientRect();
+            const r = chip.getBoundingClientRect();
+            const side = [...chip.classList].filter((x) => x.startsWith('nm-')).join(',');
+            const gap =
+              side === 'nm-b' ? r.top - c.bottom : side === 'nm-t' ? c.top - r.bottom : side === 'nm-r' ? r.left - c.right : c.left - r.right;
+            const key = (chip.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);
+            out[key] = { side, gap: Math.round(gap) };
+          }
+          return out;
+        });
+      const before = await snap();
+      await h.click(h.page, '.maplibregl-ctrl-zoom-in');
+      await sleep(1000);
+      await h.click(h.page, '.maplibregl-ctrl-zoom-in');
+      await sleep(1400);
+      const after = await snap();
+      const shared = Object.keys(after).filter((k) => before[k]);
+      h.ok(shared.length > 0, 'после зума не осталось ни одной прежней подписи');
+      for (const k of shared) {
+        h.eq(after[k].gap, 0, `зазор у подписи «${k}» после зума`);
+        h.eq(after[k].side, before[k].side, `подпись «${k}» перескочила на другую сторону при зуме`);
+      }
     },
   },
 ];

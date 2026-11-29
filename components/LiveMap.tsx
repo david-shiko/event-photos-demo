@@ -100,6 +100,10 @@ export default function LiveMap({
      берём ту, где меньше перекрытий с пинами и уже занятыми подписями. Коллизии MapLibre
      считает только для symbol-слоёв, а пины здесь — DOM-маркеры, поэтому стороны перебираем сами. */
   const SIDES = ['nm-b', 'nm-t', 'nm-r', 'nm-l'];
+  /* сторона запоминается за группой вечеров: при зуме стопка может развалиться и собраться
+     заново, а подпись не должна от этого перескакивать на другую сторону.
+     Живёт в ref: новый Map на каждый рендер стирал бы память. */
+  const sides = useRef(new Map<string, string>()).current;
 
   const area = (a: DOMRect, b: DOMRect) =>
     Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
@@ -111,24 +115,6 @@ export default function LiveMap({
   const stackList = (titles: string[], n: number) =>
     titles.slice(0, n).map((t) => `<i>${mapName(t)}</i>`).join('') +
     (titles.length > n ? `<i class="more">ещё ${titles.length - n}</i>` : '');
-
-  const fitStack = (el: HTMLElement, others: DOMRect[]) => {
-    const chip = el.querySelector<HTMLElement>('.nm');
-    if (!chip) return;
-    let titles: string[] = [];
-    try {
-      titles = JSON.parse(el.dataset.titles ?? '[]') as string[];
-    } catch {
-      titles = [];
-    }
-    if (titles.length < 2) return;
-    for (let n = Math.min(titles.length, STACK_NAMES); n >= 1; n--) {
-      chip.innerHTML = stackList(titles, n);
-      const r = chip.getBoundingClientRect();
-      const hit = others.reduce((sum, o) => sum + area(r, o), 0);
-      if (hit <= r.width * r.height * 0.18) return;
-    }
-  };
 
   const placeNames = () => {
     const marks = [...pins.current.values()].map((mk) => mk.getElement());
@@ -155,11 +141,10 @@ export default function LiveMap({
         chip.classList.add('nm-off');
         continue;
       }
-      if (isStack(el) && !el.dataset.fit) {
-        el.dataset.fit = '1';
-        fitStack(el, others);
-      }
-      let best: { side: string; score: number; rect: DOMRect; overPin: number; overLabel: number } | null = null;
+      const scores: Record<string, number> = {};
+      const rects: Record<string, DOMRect> = {};
+      const pins: Record<string, number> = {};
+      const labels: Record<string, number> = {};
       for (const side of SIDES) {
         chip.className = `nm ${side}`;
         const r = chip.getBoundingClientRect();
@@ -167,16 +152,32 @@ export default function LiveMap({
         const overPin = others.reduce((n, o) => n + area(r, o), 0) * 3;
         const overLabel = taken.reduce((n, t) => n + area(r, t), 0);
         /* порядок сторон — это и есть приоритет: вниз, вверх, вправо, влево */
-        const score = overPin + overLabel + SIDES.indexOf(side) * 120;
-        if (!best || score < best.score) best = { side, score, rect: r, overPin, overLabel };
+        rects[side] = r;
+        pins[side] = overPin;
+        labels[side] = overLabel;
+        scores[side] = overPin + overLabel + SIDES.indexOf(side) * 120;
       }
-      chip.className = `nm ${best!.side}`;
-      const size = best!.rect.width * best!.rect.height;
+      const best = SIDES.reduce((a, b) => (scores[b] < scores[a] ? b : a), SIDES[0]);
+      /* Сторона не перескакивает от лёгкого выигрыша соседней: при зуме размеры меняются
+         каждый кадр, и без запаса подпись прыгала с боку на бок. Меняем только тогда,
+         когда новая сторона заметно свободнее — примерно пятая часть площади плашки. */
+      /* помним сторону за ведущим вечером группы: состав стопки при зуме меняется,
+         а подпись должна остаться на своей стороне */
+      const group = el.dataset.ids?.split('+')[0] ?? '';
+      const prevSide = el.dataset.side ?? sides.get(group);
+      /* Сторона не меняется никогда, как только выбрана: при зуме размеры пинов и состав
+         стопок меняются каждый кадр, и перескок читался как «подпись прыгает». Если на своей
+         стороне плашка не читается — она уступает место, а не переезжает. */
+      const side = prevSide && rects[prevSide] ? prevSide : best;
+      const size = rects[side].width * rects[side].height;
+      chip.className = `nm ${side}`;
+      el.dataset.side = side;
+      sides.set(group, side);
       /* подпись, которую почти целиком закрыли пин или соседняя подпись, не читается */
-      if (best!.overPin > size * 0.55 || best!.overLabel > size * 0.85) {
+      if (pins[side] > size * 0.55 || labels[side] > size * 0.85) {
         chip.classList.add('nm-off');
       } else {
-        taken.push(best!.rect);
+        taken.push(rects[side]);
       }
     }
   };
