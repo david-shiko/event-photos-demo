@@ -14,69 +14,71 @@
 /* Одна строка на всё: назад, название (когда прокручено), «Загрузить», QR.
    Загрузка — главное, что делает гость, поэтому она вверху и всегда на виду. */
 .ehead {
-  position: absolute; top: 0; left: 0; right: 0; z-index: 30;
-  display: flex; align-items: center; gap: 8px; padding: 8px 12px;
-  color: #fff;
+  flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px;
+  background: var(--panel); color: var(--ink);
 }
 .ehead .rb {
-  flex: none; width: 44px; height: 44px; border-radius: 50%; background: rgba(22, 20, 17, 0.42);
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); color: #fff;
-  display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 600;
+  flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--soft);
+  color: var(--ink); display: flex; align-items: center; justify-content: center;
+  font-size: 19px; font-weight: 600;
 }
 .ehead .sp { flex: 1; }
 .ehead .up {
-  flex: none; height: 44px; padding: 0 15px; border-radius: 22px; background: var(--acc); color: #fff;
-  font-size: 12.5px; font-weight: 650; display: flex; align-items: center; gap: 6px;
-  box-shadow: 0 4px 14px rgba(20, 18, 14, 0.22);
+  flex: none; height: 44px; padding: 0 4px;
+  font-size: 12.5px; font-weight: 650; display: flex; align-items: center; gap: 5px; color: var(--ink);
 }
-.ehead .up i { font-style: normal; font-size: 15px; line-height: 1; }
+.ehead .up i { font-style: normal; font-size: 14px; line-height: 1; }
 .ehead .qr {
-  flex: none; height: 44px; padding: 0 13px; border-radius: 22px; border: 0; cursor: pointer;
-  background: rgba(22, 20, 17, 0.42); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  flex: none; height: 38px; padding: 0 12px; border-radius: 12px; cursor: pointer;
+  border: 1.5px solid var(--line); background: none; color: #3f3d38;
+  font-size: 10.5px; font-weight: 650; letter-spacing: 0.02em;
 }
 
-/* ---------- вкладки ---------- */
-.tabs { display: flex; flex: none; height: 44px; background: var(--panel); border-bottom: 1px solid var(--line); padding: 0 6px; }
-.tab {
-  flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px;
-  font-size: 12.5px; color: var(--mut); position: relative; background: none; border: 0; cursor: pointer;
+/* ---------- вечер: шапка текстом и список моментов ---------- */
+.elist { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px; background: var(--panel); }
+.elist::-webkit-scrollbar { width: 0; }
+.eover { margin-top: 4px; font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase; color: #8d8a83; font-weight: 700; }
+.eh1 { margin: 7px 0 0; font-size: 26px; line-height: 1.06; letter-spacing: -0.035em; font-weight: 700; }
+.evenue { margin-top: 7px; font-size: 11.5px; color: var(--mut); }
+.estats { margin-top: 9px; display: flex; align-items: center; gap: 6px; font-size: 11px; color: #3f3d38; }
+.estats b { font-weight: 650; }
+.esec {
+  display: flex; align-items: baseline; justify-content: space-between;
+  padding: 20px 0 6px; border-bottom: 1px solid var(--line); margin-bottom: 2px;
 }
-.tab b { font-weight: 650; font-size: 11px; color: #a29d93; font-variant-numeric: tabular-nums; }
-.tab.on { color: var(--ink); font-weight: 650; }
-.tab.on b { color: var(--ink); }
-.tab.on::after {
-  content: ""; position: absolute; left: 14px; right: 14px; bottom: 0; height: 2px;
-  background: var(--ink); border-radius: 1px;
+.esec span:first-child { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: #8d8a83; font-weight: 700; }
+.esec span:last-child { font-size: 10px; color: #a8a399; font-variant-numeric: tabular-nums; }
+.erows { display: flex; flex-direction: column; }
+.erow {
+  display: flex; align-items: center; gap: 12px; width: 100%; height: 64px;
+  padding: 8px 0; border: 0; border-bottom: 1px solid var(--soft);
+  background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
 }
+.erow:last-child { border-bottom: 0; }
+.eth { width: 50px; height: 50px; border-radius: 12px; flex: none; background-size: cover; background-position: center; background-color: #eae5da; }
+.etx { min-width: 0; flex: 1; }
+.etx b { display: block; font-size: 13.5px; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.etx span { display: block; margin-top: 2px; font-size: 10.5px; color: var(--mut); font-variant-numeric: tabular-nums; }
+.ech { color: #b9b3a7; font-size: 17px; line-height: 1; flex: none; padding-right: 2px; }
+.efoot {
+  flex: none; display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 16px 16px; border-top: 1px solid var(--line); background: var(--panel);
+}
+.efoot .find { border: 0; background: none; font: inherit; font-size: 11px; font-weight: 650; color: var(--acc); padding: 0; cursor: pointer; }
+.efoot .allbtn { border: 0; background: none; font: inherit; font-size: 10.5px; color: var(--mut); padding: 0; cursor: pointer; }
 
-/* ---------- периоды вечера ---------- */
-.strip { flex: none; background: var(--panel); padding: 12px 14px 8px; border-bottom: 1px solid var(--line); }
-.chips { display: flex; gap: 6px; }
-.chip2 {
-  flex: 1; padding: 6px 8px; border-radius: 11px; background: var(--chip); font-size: 10.5px;
-  color: #5c5a55; font-weight: 600; text-align: center; line-height: 1.25;
-  border: 0; cursor: pointer; font-family: inherit; white-space: nowrap;
+/* ---------- сетка момента ---------- */
+.eghead {
+  flex: none; display: flex; align-items: center; gap: 10px; padding: 4px 14px 10px;
+  border-bottom: 1px solid var(--line); background: var(--panel);
 }
-.chip2 b { display: block; font-size: 13.5px; font-weight: 650; color: var(--ink); margin-top: 1px; font-variant-numeric: tabular-nums; }
-.chip2.on { background: var(--ink); color: rgba(255, 255, 255, 0.72); }
-.chip2.on b { color: #fff; }
-.hint2 { display: flex; align-items: center; justify-content: space-between; margin-top: 9px; font-size: 10.5px; color: var(--mut); }
-.hint2 .fake { color: var(--acc); font-weight: 600; background: none; border: 0; cursor: pointer; padding: 0; }
+.eghead .grb { border: 0; background: none; font: inherit; font-size: 11.5px; font-weight: 650; color: var(--ink); padding: 4px 0; cursor: pointer; }
+.eghead b { font-size: 12.5px; font-weight: 650; }
+.eghead span { margin-left: auto; font-size: 10.5px; color: var(--mut); font-variant-numeric: tabular-nums; }
 
 /* ---------- сетка ---------- */
 .feed { flex: 1; overflow-y: auto; background: var(--panel); padding: 0 12px 8px; position: relative; }
 .feed::-webkit-scrollbar { width: 0; }
-.flab {
-  position: sticky; top: 0; z-index: 6; margin: 0 -12px; padding: 7px 14px 6px;
-  display: flex; align-items: baseline; gap: 7px;
-  background: var(--panel); border-bottom: 1px solid var(--soft);
-  font-size: 10px; letter-spacing: 0.05em; color: #9a968d;
-}
-.flab b { margin-left: auto; font-size: 10.5px; letter-spacing: 0; color: #4a473f; font-weight: 650; }
-.fempty { padding: 26px 4px; text-align: center; }
-.fempty b { display: block; font-size: 13px; font-weight: 650; }
-.fempty span { display: block; margin-top: 5px; font-size: 11px; color: var(--mut); line-height: 1.45; }
 .glab {
   font-size: 10.5px; color: #8d8a83; margin: 10px 0 5px; font-variant-numeric: tabular-nums;
   display: flex; align-items: center; gap: 7px;
@@ -89,6 +91,10 @@
   display: block; width: 100%;
 }
 .th .im { position: absolute; inset: 0; background-size: cover; }
+.th .pv {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 22px; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55); pointer-events: none;
+}
 .th .g {
   position: absolute; left: 4px; bottom: 4px; background: rgba(20, 18, 15, 0.62); color: #fff;
   font-size: 8.5px; font-weight: 600; padding: 1px 4px; border-radius: 3px; letter-spacing: 0.02em;
@@ -134,6 +140,7 @@
   position: relative; flex: 1; margin: 0; background-size: contain; background-position: center;
   background-repeat: no-repeat;
 }
+.lb video.ph { width: 100%; height: 100%; min-height: 0; object-fit: contain; background: #000; }
 .lb .top3 {
   position: absolute; top: 0; left: 0; right: 0; padding: 12px; display: flex;
   justify-content: space-between; z-index: 2;
@@ -316,12 +323,6 @@
 .tlmom.left b { left: 0; transform: none; }
 .tlfoot button:disabled { opacity: 0.45; }
 
-/* ---------- «найти себя» в строке периодов ---------- */
-.hint2 .find {
-  color: var(--acc); font-weight: 650; background: none; border: 0; padding: 0;
-  font-size: 11px; cursor: pointer; font-family: inherit; min-height: 44px; display: flex; align-items: center;
-  margin-bottom: -8px;
-}
 .sheet .hint3.left { text-align: left; margin-top: 6px; }
 /* адрес точки создания: что здесь и где именно */
 .sheet .addr { font-size: 12.5px; color: #3f3d38; margin-top: 8px; text-align: center; }

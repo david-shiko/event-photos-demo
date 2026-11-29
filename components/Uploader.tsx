@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import Shell from './Shell';
 import { plural } from '@/lib/data';
 import { markUploaded } from '@/lib/client';
+import { saveUpload } from '@/lib/uploads';
 
 /* Один источник: системный выбор файлов. На телефоне он открывает галерею,
    на компьютере — обычный диалог; отдельного «с телефона / с компьютера» нет. */
@@ -15,6 +16,7 @@ type Item = {
   bytes: number;
   url?: string;
   video: boolean;
+  file: File;
 };
 
 const MB = 1024 * 1024;
@@ -27,7 +29,7 @@ export default function Uploader() {
   const [chosen, setChosen] = useState(false);
   const [progress, setProgress] = useState<Record<string, number>>({});
   const [running, setRunning] = useState(false);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [err, setErr] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const urls = useRef<string[]>([]);
 
@@ -41,25 +43,6 @@ export default function Uploader() {
     },
     [],
   );
-
-  useEffect(() => {
-    if (!running) return;
-    timer.current = setInterval(() => {
-      setProgress((prev) => {
-        const next = { ...prev };
-        items.forEach((f) => {
-          const cur = next[f.id] ?? 0;
-          if (cur >= 100) return;
-          const step = f.video ? 3.5 : 6 + ((f.id.length * 7) % 6);
-          next[f.id] = Math.min(100, cur + step);
-        });
-        return next;
-      });
-    }, 140);
-    return () => {
-      if (timer.current) clearInterval(timer.current);
-    };
-  }, [running, items]);
 
   useEffect(() => {
     if (done && running) setRunning(false);
@@ -83,12 +66,37 @@ export default function Uploader() {
         bytes: f.size,
         url,
         video,
+        file: f,
       };
     });
     setItems(next);
     setProgress({});
     setRunning(false);
+    setErr('');
     setChosen(true);
+  };
+
+  /* Настоящая заливка: файл кладётся в IndexedDB и остаётся там после перезагрузки.
+     Полоса показывает реальный шаг по файлам, а не таймер. */
+  const start = async () => {
+    setErr('');
+    setRunning(true);
+    setProgress({});
+    for (const f of items) {
+      setProgress((p) => ({ ...p, [f.id]: 8 }));
+      try {
+        await saveUpload('7kd2qf9xm', f.file);
+        setProgress((p) => ({ ...p, [f.id]: 100 }));
+      } catch {
+        setProgress((p) => ({ ...p, [f.id]: 0 }));
+        setErr('Не хватило места в браузере. Уберите пару файлов и попробуйте снова.');
+        setRunning(false);
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 80));
+    }
+    markUploaded('7kd2qf9xm', '21:40');
+    setRunning(false);
   };
 
   return (
@@ -175,13 +183,7 @@ export default function Uploader() {
               </span>
               <span className="sz">· {fmtSize(bytes)}</span>
               {!running && !done && (
-                <button
-                  className="go"
-                  onClick={() => {
-                    setProgress({});
-                    setRunning(true);
-                  }}
-                >
+                <button className="go" onClick={start}>
                   Загрузить
                 </button>
               )}
@@ -226,6 +228,8 @@ export default function Uploader() {
             })}
           </div>
         )}
+
+        {err && <div className="banner">{err}</div>}
 
         {running && (
           <div className="banner">

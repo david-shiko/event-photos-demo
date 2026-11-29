@@ -23,6 +23,8 @@ export type Photo = {
   likes: number;
   pos: string;
   period: string;
+  /** кадр — видео: img хранит blob-ссылку, показываем проигрыватель, а не картинку */
+  video?: boolean;
 };
 
 const IMGS = [
@@ -565,6 +567,69 @@ export type Ev = {
 
 /** Доля гостевых кадров: остальное снял фотограф. */
 export const guestsOf = (n: number) => n - Math.round((n * 4) / 7);
+
+export const people = (n: number) => `${n} ${plural(n, 'человек', 'человека', 'человек')}`;
+
+/** Момент вечера: что происходило. Время вторично — считается из кадров, а не задаётся чипсом. */
+export type Moment = {
+  id: string;
+  label: string;
+  from: number;
+  to: number;
+  count: number;
+  photos: Photo[];
+  /** «Остальное»: кадры вне названных моментов, время не имеет смысла */
+  rest?: boolean;
+  /** кадры, которые только что принёс сам гость */
+  mine?: boolean;
+};
+
+/** Названные моменты: только там, где фотограф их разметил. Остальным вечерам — три равные части. */
+const MOMENT_SETS: Record<string, { label: string; from: string; to: string }[]> = {
+  '7kd2qf9xm': [
+    { label: 'Сборы', from: '19:00', to: '19:40' },
+    { label: 'Церемония', from: '19:40', to: '20:15' },
+    { label: 'Буфет', from: '20:15', to: '21:00' },
+    { label: 'Первый танец', from: '21:00', to: '21:40' },
+    { label: 'Речи и подарки', from: '21:40', to: '22:40' },
+    { label: 'Фото с обезьянкой', from: '22:40', to: '23:05' },
+    { label: 'Букет', from: '23:05', to: '23:30' },
+    { label: 'Танцы', from: '23:30', to: '02:00' },
+  ],
+};
+
+const thirdParts = (from: number, to: number) => {
+  const step = (to - from) / 3;
+  return ['Начало', 'Разгар', 'Финал'].map((label, i) => ({
+    label,
+    from: fmt(from + step * i),
+    to: fmt(from + step * (i + 1)),
+  }));
+};
+
+/** Кадры вечера, разложенные по моментам. Всё, что не попало, — «Остальное». */
+export function momentsOf(id: string, photos: Photo[], from: number, to: number): Moment[] {
+  const defs = MOMENT_SETS[id] ?? thirdParts(from, to);
+  const used = new Set<number>();
+  const out: Moment[] = [];
+  defs.forEach((d, i) => {
+    const a = clockMinutes(d.from);
+    let b = clockMinutes(d.to);
+    if (b <= a) b += 1440;
+    const ps = photos.filter((p) => {
+      const t = clockMinutes(p.time);
+      const hit = t >= a && t < b;
+      if (hit) used.add(p.id);
+      return hit;
+    });
+    if (ps.length) out.push({ id: `m${i}`, label: d.label, from: a, to: b, count: ps.length, photos: ps });
+  });
+  const rest = photos.filter((p) => !used.has(p.id));
+  if (rest.length) {
+    out.push({ id: 'rest', label: 'Остальное', from: 0, to: 0, count: rest.length, photos: rest, rest: true });
+  }
+  return out;
+}
 
 /* Ориентиры центра: демо-геокодер. Нужен, чтобы лист «Новый вечер здесь» называл
    адрес точки, а не «вокруг никого». Настоящий геокодер — одна строка в API-слое. */

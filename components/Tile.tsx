@@ -72,6 +72,7 @@ export default function Tile({
       }`}
     >
       <span className="im" style={{ backgroundImage: `url(${photo.img})`, backgroundPosition: photo.pos }} />
+      {photo.video && <span className="pv">▶</span>}
       {photo.source === 'guest' && <span className="g">гость</span>}
       {photo.likes > 40 && <span className="lk">♥ {photo.likes}</span>}
       {picked && <span className="sel">✓</span>}

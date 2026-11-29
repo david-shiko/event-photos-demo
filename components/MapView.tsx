@@ -272,7 +272,7 @@ export default function MapView() {
               {timeText} · {durText}
             </span>
             <button className="rst" aria-label="Сбросить выбор" onClick={() => setWin(OPEN)}>
-              <RST /> сброс
+              <RST />
             </button>
           </div>
 

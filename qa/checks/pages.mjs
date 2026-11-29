@@ -1,22 +1,42 @@
 // Проверки страниц: вечер, создание с оплатой, загрузка кадров.
+const clearGuest = (h) =>
+  h.page.evaluate(async () => {
+    localStorage.clear();
+    await new Promise((r) => {
+      const q = indexedDB.deleteDatabase('ep-uploads');
+      q.onsuccess = q.onerror = q.onblocked = r;
+    });
+  });
+
 export default [
   {
-    name: 'вечер: чипсы периодов и лента кадров',
+    name: 'вечер: список моментов открывает сетку',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.chip2').length > 0, 15000, 'чипсы периодов');
-      const n = await h.page.evaluate(() => document.querySelectorAll('.chip2').length);
-      h.eq(n, 4, 'количество чипсов периода');
-      const tl = await h.page.evaluate(() => !!document.querySelector('.tl'));
-      h.ok(!tl, 'на странице вечера снова появился таймлайн, его быть не должно');
-      await h.click(h.page, '.chip2', 1);
-      await h.sleep(500);
+      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 15000, 'список моментов');
       const s = await h.page.evaluate(() => ({
-        on: [...document.querySelectorAll('.chip2')].findIndex((x) => x.classList.contains('on')),
-        feed: document.querySelectorAll('.glab').length,
+        rows: document.querySelectorAll('.erow').length,
+        chips: document.querySelectorAll('.chip2').length,
+        tabs: document.querySelectorAll('.tab').length,
+        cover: !!document.querySelector('.cover'),
+        first: document.querySelector('.erow')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
+        count: Number(document.querySelector('.erow .etx span')?.textContent?.match(/(\d+) кадр/)?.[1] ?? -1),
       }));
-      h.eq(s.on, 1, 'выбранный чипс после клика');
-      h.ok(s.feed > 0, 'в ленте вечера нет кадров');
+      h.ok(s.rows >= 6, `моментов в списке: ${s.rows}`);
+      h.eq(s.chips, 0, 'чипсы периодов вернулись');
+      h.eq(s.tabs, 0, 'вкладки вернулись');
+      h.ok(!s.cover, 'обложка вернулась');
+      h.ok(/кадр/.test(s.first), `строка момента без счёта: «${s.first}»`);
+      await h.click(h.page, '.erow', 0);
+      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 8000, 'сетка момента');
+      const grid = await h.page.evaluate(() => ({
+        tiles: document.querySelectorAll('.feed .th').length,
+        head: document.querySelector('.eghead b')?.textContent ?? '',
+      }));
+      h.eq(grid.tiles, s.count, 'кадров в сетке против числа в строке');
+      h.ok(grid.head.length > 2, `в сетке нет названия момента: «${grid.head}»`);
+      await h.click(h.page, '.grb');
+      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 5000, 'возврат к моментам');
     },
   },
   {
@@ -63,25 +83,26 @@ export default [
         [...document.querySelectorAll('.upl .f .st')].every((e) => /готово/.test(e.textContent ?? '')),
       );
       h.ok(done, 'не все выбранные файлы дошли до «готово»');
+      await clearGuest(h);
     },
   },
   {
-    name: 'вечер: чипс периода совпадает с лентой',
+    name: 'вечер: сумма моментов равна счётчику',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.chip2').length > 0, 15000, 'чипсы');
-      const all = await h.page.$$eval('.feed .th', (els) => els.length);
-      const want = await h.page.$eval('.chip2 b', (el) => Number(el.textContent));
-      await h.click(h.page, '.chip2', 0);
-      await h.sleep(500);
-      const got = await h.page.$$eval('.feed .th', (els) => els.length);
-      h.eq(got, want, 'кадров в ленте против числа на чипсе');
-      h.ok(want < all, `чипс не сузил ленту: было ${all}, стало ${got}`);
-      /* строки «весь вечер» больше нет: фильтр снимается повторным тапом по чипсу */
-      await h.click(h.page, '.chip2', 0);
-      await h.sleep(500);
-      const back = await h.page.$$eval('.feed .th', (els) => els.length);
-      h.eq(back, all, 'лента после снятия фильтра');
+      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 15000, 'моменты');
+      const s = await h.page.evaluate(() => {
+        const sum = [...document.querySelectorAll('.erow .etx span')].reduce(
+          (a, el) => a + Number((el.textContent.match(/(\d+) кадр/) ?? [])[1] ?? 0),
+          0,
+        );
+        const all = Number((document.querySelector('.estats b')?.textContent ?? '').match(/(\d+)/)?.[1] ?? -1);
+        return { sum, all };
+      });
+      h.eq(s.sum, s.all, 'сумма моментов против счётчика в шапке');
+      await h.click(h.page, '.allbtn');
+      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 8000, 'все кадры');
+      h.eq(await h.page.$$eval('.feed .th', (els) => els.length), s.all, 'кадров в «Все кадры»');
     },
   },
   {
@@ -99,7 +120,9 @@ export default [
     name: 'лайтбокс: скачивание и лайк',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 15000, 'лента кадров');
+      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 15000, 'моменты');
+      await h.click(h.page, '.erow', 0);
+      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 8000, 'сетка кадров');
       await h.click(h.page, '.feed .th', 0);
       await h.waitFor(() => !!document.querySelector('.lb'), 6000, 'лайтбокс');
       const save = await h.page.$eval('.lb .acts .save', (el) => ({

@@ -1,5 +1,14 @@
-// Проверки правок 27 ноября: пустой вечер, 404, шапка вечера, счётчики категорий,
+// Проверки правок 27 ноября: пустой вечер, 404, шапка вечера, счётчики моментов,
 // выбор длинным нажатием, «найти себя» только после загрузки, пины и точка создания.
+const clearGuest = (h) =>
+  h.page.evaluate(async () => {
+    localStorage.clear();
+    await new Promise((r) => {
+      const q = indexedDB.deleteDatabase('ep-uploads');
+      q.onsuccess = q.onerror = q.onblocked = r;
+    });
+  });
+
 export default [
   {
     name: '404: по-русски и с выходом',
@@ -25,11 +34,11 @@ export default [
       await h.sleep(700);
       const s = await h.page.evaluate(() => ({
         tiles: document.querySelectorAll('.th').length,
-        tabs: document.querySelectorAll('.tab').length,
+        rows: document.querySelectorAll('.erow').length,
         text: document.body.innerText.replace(/\s+/g, ' '),
       }));
       h.eq(s.tiles, 0, 'кадров в черновике');
-      h.eq(s.tabs, 0, 'вкладок в черновике');
+      h.eq(s.rows, 0, 'моментов в черновике');
       h.ok(/не (залиты|отдал|опублик)/i.test(s.text), `нет объяснения, почему пусто: ${s.text.slice(0, 90)}`);
       h.ok(!/168|96/.test(s.text), 'в черновике остались числа из воздуха');
     },
@@ -38,7 +47,7 @@ export default [
     name: 'вечер: шапка держит загрузку, внизу ничего не висит',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 15000, 'лента');
+      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 15000, 'моменты');
       const s = await h.page.evaluate(() => {
         const up = document.querySelector('.ehead .up');
         const box = up?.getBoundingClientRect();
@@ -60,37 +69,29 @@ export default [
     },
   },
   {
-    name: 'счётчики: чипсы считают выбранную категорию',
+    name: 'моменты: сумма равна счётчику, вкладок нет',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.chip2').length > 0, 15000, 'чипсы');
-      const read = () =>
-        h.page.evaluate(() => {
-          const tabs = [...document.querySelectorAll('.tab')].map((t) => t.textContent?.replace(/\D+/g, ''));
-          const chips = [...document.querySelectorAll('.chip2')].map((c) => Number(c.querySelector('b')?.textContent ?? -1));
-          return { tabs: tabs.map(Number), chips, sum: chips.reduce((a, b) => a + b, 0) };
-        });
-      const all = await read();
-      h.eq(all.sum, all.tabs[0], 'сумма чипсов против «всё»');
-
-      await h.click(h.page, '.tab', 1);
-      await h.sleep(300);
-      const photo = await read();
-      h.eq(photo.sum, photo.tabs[1], `под «фотограф» чипсы дают ${photo.sum}, а вкладка ${photo.tabs[1]}`);
-      h.ok(photo.sum < all.sum, 'чипсы не изменились после выбора категории');
-
-      await h.click(h.page, '.tab', 2);
-      await h.sleep(300);
-      const guest = await read();
-      h.eq(guest.sum, guest.tabs[2], `под «гости» чипсы дают ${guest.sum}, а вкладка ${guest.tabs[2]}`);
-      h.eq(photo.sum + guest.sum, all.sum, 'фотограф + гости не дают «всё»');
+      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 15000, 'моменты');
+      const s = await h.page.evaluate(() => {
+        const sum = [...document.querySelectorAll('.erow .etx span')].reduce(
+          (a, el) => a + Number((el.textContent.match(/(\d+) кадр/) ?? [])[1] ?? 0),
+          0,
+        );
+        const all = Number((document.querySelector('.estats b')?.textContent ?? '').match(/(\d+)/)?.[1] ?? -1);
+        return { sum, all, tabs: document.querySelectorAll('.tab').length };
+      });
+      h.eq(s.sum, s.all, 'сумма моментов против счётчика в шапке');
+      h.eq(s.tabs, 0, 'вкладки источника вернулись');
     },
   },
   {
     name: 'выбор кадров: длинное нажатие вместо кнопки',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 3, 15000, 'лента');
+      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 15000, 'моменты');
+      await h.click(h.page, '.allbtn');
+      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 3, 8000, 'сетка кадров');
       const at = async (i) => {
         const b = await h.boxOf(h.page, '.feed .th', i);
         return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
@@ -125,13 +126,13 @@ export default [
     },
   },
   {
-    name: 'найти себя: только после своей загрузки',
+    name: 'найти себя: кнопка только после загрузки и ведёт в свой момент',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.page.evaluate(() => window.localStorage.clear());
+      await clearGuest(h);
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.tab').length > 0, 15000, 'вкладки');
-      h.ok(!(await h.page.$('.hint2 .find')), '«найти себя» висит у гостя, который ничего не заливал');
+      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 15000, 'моменты');
+      h.ok(!(await h.page.$('.efoot .find')), '«найти себя» висит у гостя, который ничего не заливал');
 
       await h.go('/u/');
       await h.waitFor(() => !!document.querySelector('.drop .pick'), 15000, 'экран загрузки');
@@ -142,22 +143,36 @@ export default [
       await h.waitFor(() => /Спасибо/.test(document.body.innerText), 30000, 'загрузка гостя');
 
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => !!document.querySelector('.hint2 .find'), 15000, 'кнопка «найти себя»');
-      const all = await h.page.$$eval('.feed .th', (els) => els.length);
-      await h.click(h.page, '.hint2 .find');
-      await h.waitFor(() => /Найти себя/.test(document.body.innerText), 4000, 'лист «Найти себя»');
-      await h.click(h.page, '.sheet .row2 .primary');
-      await h.sleep(700);
+      await h.waitFor(() => !!document.querySelector('.efoot .find'), 15000, 'кнопка «найти себя»');
+      const all = await h.page.$$eval('.erow .etx span', (els) =>
+        els.reduce((a, el) => a + Number((el.textContent.match(/(\d+) кадр/) ?? [])[1] ?? 0), 0),
+      );
+      const label = await h.page.$eval('.efoot .find', (el) => el.textContent ?? '');
+      h.ok(/21:40/.test(label), `в кнопке нет времени гостя: «${label}»`);
+      await h.click(h.page, '.efoot .find');
+      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 8000, 'сетка вокруг 21:40');
       const s = await h.page.evaluate(() => ({
-        sheet: !!document.querySelector('.sheet'),
-        on: document.querySelector('.chip2.on')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+        head: document.querySelector('.eghead b')?.textContent ?? '',
         tiles: document.querySelectorAll('.feed .th').length,
-        scrolled: document.querySelector('.feed')?.scrollTop ?? 0,
       }));
-      h.ok(!s.sheet, 'лист «Найти себя» не закрылся после выбора');
-      h.ok(/21:00–23:00/.test(s.on), `период вокруг 21:40 не выбран: ${s.on}`);
-      h.ok(s.tiles > 0 && s.tiles < all, `лента не сузилась: было ${all}, стало ${s.tiles}`);
-      h.ok(s.scrolled > 0, 'лента не прокрутилась к своим часам');
+      h.ok(/Речи/.test(s.head), `открылся не тот момент: «${s.head}»`);
+      h.ok(s.tiles > 0 && s.tiles < all, `сетка не сузилась: ${s.tiles} из ${all}`);
+
+      await h.click(h.page, '.grb');
+      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 5000, 'назад к моментам');
+      await h.click(h.page, '.allbtn');
+      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 8000, 'все кадры');
+      await h.click(h.page, '.feed .th', 0);
+      await h.waitFor(() => !!document.querySelector('.lb'), 6000, 'лайтбокс');
+      await h.page.keyboard.press('Escape');
+      await h.sleep(400);
+      h.ok(!(await h.page.$('.lb')), 'Esc не закрыл лайтбокс');
+      await h.click(h.page, '.ehead .qr');
+      await h.waitFor(() => !!document.querySelector('.sheet'), 5000, 'лист «Ссылка и QR»');
+      await h.page.keyboard.press('Escape');
+      await h.sleep(400);
+      h.ok(!(await h.page.$('.sheet')), 'Esc не закрыл лист «Ссылка и QR»');
+      await clearGuest(h);
     },
   },
   {
@@ -278,7 +293,9 @@ export default [
     name: 'Esc закрывает лайтбокс и лист',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 15000, 'лента');
+      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 15000, 'моменты');
+      await h.click(h.page, '.allbtn');
+      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 8000, 'сетка');
       await h.click(h.page, '.feed .th', 0);
       await h.waitFor(() => !!document.querySelector('.lb'), 6000, 'лайтбокс');
       await h.page.keyboard.press('Escape');
@@ -295,10 +312,10 @@ export default [
     name: 'цифры: гостевые кадры кабинета и вечера согласны',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.tab').length > 0, 15000, 'вкладки');
+      await h.waitFor(() => !!document.querySelector('.estats'), 15000, 'шапка вечера');
       const eventGuests = await h.page.evaluate(() => {
-        const tab = [...document.querySelectorAll('.tab')].find((t) => t.textContent.includes('гости'));
-        return Number(tab?.textContent?.replace(/\D+/g, '') ?? -1);
+        const t = document.querySelector('.estats')?.textContent ?? '';
+        return Number((t.match(/(\d+) принесли гости/) ?? [])[1] ?? -1);
       });
       await h.go('/photographer/');
       await h.waitFor(() => document.querySelectorAll('.cab .ev').length > 0, 15000, 'карточки');
@@ -325,7 +342,9 @@ export default [
     name: 'плитка кадров: у каждого есть имя',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 15000, 'лента');
+      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 15000, 'моменты');
+      await h.click(h.page, '.allbtn');
+      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 8000, 'сетка');
       const s = await h.page.evaluate(() => {
         const all = [...document.querySelectorAll('.th')];
         const named = all.filter((t) => (t.getAttribute('aria-label') || '').trim().length > 4);

@@ -24,7 +24,11 @@ export default function Lightbox({
   return (
     <div className="lb">
       <div className="bg" style={{ backgroundImage: `url(${photo.img})` }} />
-      <div className="ph" style={{ backgroundImage: `url(${photo.img})` }} />
+      {photo.video ? (
+        <video className="ph" src={photo.img} controls playsInline />
+      ) : (
+        <div className="ph" style={{ backgroundImage: `url(${photo.img})` }} />
+      )}
       <div className="top3">
         <button className="rb" onClick={onClose} aria-label="Закрыть">
           ✕
@@ -48,7 +52,8 @@ export default function Lightbox({
           {photo.time} · {photo.source === 'guest' ? 'гость' : 'фотограф'}
         </div>
         <div className="s">
-          {i + 1} из {photos.length} · {photo.likes + (isLiked ? 1 : 0)} ♥ · 2400 × 3600
+          {i + 1} из {photos.length} · {photo.likes + (isLiked ? 1 : 0)} ♥ ·{' '}
+          {photo.video ? 'видео' : '2400 × 3600'}
         </div>
         <div className="acts">
           <button
@@ -59,7 +64,7 @@ export default function Lightbox({
           >
             ♥ {photo.likes + (isLiked ? 1 : 0)}
           </button>
-          <a className="save" href={photo.img} download={`vecher-${photo.id + 1}.jpg`}>
+          <a className="save" href={photo.img} download={`vecher-${photo.id + 1}.${photo.video ? 'mp4' : 'jpg'}`}>
             ↓ Скачать
           </a>
         </div>

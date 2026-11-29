@@ -6,61 +6,121 @@ import Lightbox from './Lightbox';
 import PreEvent from './PreEvent';
 import Shell from './Shell';
 import Tile from './Tile';
-import { asset, eventFor, frames, moments, periodsOf, sources } from '@/lib/data';
+import {
+  DAYS,
+  asset,
+  clockMinutes,
+  eventFor,
+  frames,
+  momentsOf,
+  people,
+  windowMinutes,
+  type Moment,
+  type Photo,
+} from '@/lib/data';
 import { readUploaded, useCopy } from '@/lib/client';
+import { readUploads } from '@/lib/uploads';
 
-type Tab = 'all' | 'photo' | 'guest';
+type View = 'list' | 'grid';
+
+/* Часы на общей шкале: 25:20 показываем как 01:20 — гость видит время вечера, не сутки. */
+const clock = (m: number) => {
+  const rest = ((Math.round(m) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(rest / 60)).padStart(2, '0')}:${String(rest % 60).padStart(2, '0')}`;
+};
 
 export default function EventView({ id }: { id: string }) {
   const event = useMemo(() => eventFor(id), [id]);
-  const moment = moments[id];
-  const [tab, setTab] = useState<Tab>('all');
-  const [period, setPeriod] = useState<string | null>(null);
+  const { from, to } = useMemo(() => windowMinutes(event.window), [event.window]);
+  const [view, setView] = useState<View>('list');
+  const [momentId, setMomentId] = useState<string | null>(null);
   const [picked, setPicked] = useState<number[]>([]);
   const [selecting, setSelecting] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [sheet, setSheet] = useState(false);
-  const [find, setFind] = useState(false);
   /* время гостя появляется только после его загрузки: EXIF знает, когда снят кадр */
   const [wasThere, setWasThere] = useState<string | null>(null);
+  /* кадры, которые гость правда залил: лежат в IndexedDB, а не в памяти вкладки */
+  const [uploads, setUploads] = useState<Photo[]>([]);
   const feed = useRef<HTMLDivElement | null>(null);
   const { done: copied, copy } = useCopy();
 
+  useEffect(() => {
+    let alive = true;
+    const made: string[] = [];
+    const at = readUploaded(event.id) ?? '21:40';
+    readUploads(event.id)
+      .then((rows) => {
+        if (!alive) return;
+        setUploads(
+          rows.map((r, i) => {
+            const url = URL.createObjectURL(r.blob);
+            made.push(url);
+            return {
+              id: 100000 + i,
+              img: url,
+              time: at,
+              hour: Number(at.slice(0, 2)),
+              source: 'guest' as const,
+              likes: 0,
+              pos: '50% 50%',
+              period: '',
+              video: r.type.startsWith('video/'),
+            };
+          }),
+        );
+      })
+      .catch(() => setUploads([]));
+    return () => {
+      alive = false;
+      made.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [event.id]);
+
   useEffect(() => setWasThere(readUploaded(event.id)), [event.id]);
 
-  const list = useMemo(
-    () =>
-      event.photos.filter(
-        (p) =>
-          (tab === 'all' || (tab === 'photo' && p.source === 'photo') || (tab === 'guest' && p.source === 'guest')) &&
-          (!period || p.period === period),
-      ),
-    [tab, period, event],
+  const photos = useMemo(
+    () => [...uploads, ...event.photos].sort((a, b) => clockMinutes(a.time) - clockMinutes(b.time)),
+    [uploads, event.photos],
   );
 
-  /* чипс обязан считать кадры выбранной категории: под «фотограф» их 96, а не 168 */
-  const chips = useMemo(() => {
-    const from = event.periods[0]?.from ?? 0;
-    const to = event.periods.at(-1)?.to ?? 0;
-    const seen = new Map(periodsOf(event.photos, from, to, tab === 'all' ? undefined : tab).map((p) => [p.id, p.count]));
-    return event.periods.map((p) => ({ ...p, count: seen.get(p.id) ?? 0 }));
-  }, [event, tab]);
+  /* моменты считаются по кадрам: названные фотографом, остальное — «Остальное» */
+  const base = useMemo(() => momentsOf(event.id, event.photos, from, to), [event.id, event.photos, from, to]);
+  const moments = useMemo(() => {
+    if (!uploads.length) return base;
+    const mine: Moment = {
+      id: 'mine',
+      label: 'Ваши кадры',
+      from: 0,
+      to: 0,
+      count: uploads.length,
+      photos: uploads,
+      mine: true,
+    };
+    return [mine, ...base];
+  }, [uploads, base]);
 
-  /* Esc закрывает верхний слой: сначала лайтбокс, потом лист. Иначе с мыши путь назад один — мимо листа. */
+  const active = momentId ? moments.find((m) => m.id === momentId) : null;
+  const list = active ? active.photos : photos;
+
+  const allCount = event.counts.all + uploads.length;
+  const guestCount = event.counts.guests + uploads.length;
+  const dow = DAYS.find((d) => d.label === event.date)?.dow ?? '';
+
+  /* Esc закрывает верхний слой: сначала лайтбокс, потом лист, потом сетку. */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (open !== null) setOpen(null);
       else if (sheet) setSheet(false);
-      else if (find) setFind(false);
       else if (selecting) {
         setSelecting(false);
         setPicked([]);
-      }
+      } else if (view === 'grid') setView('list');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, sheet, find, selecting]);
+  }, [open, sheet, selecting, view]);
 
   const toggle = (id: number) =>
     setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -77,13 +137,13 @@ export default function EventView({ id }: { id: string }) {
 
   /* выбранное скачивается: по файлу на кадр, без сервера */
   const savePicked = () => {
-    event.photos
+    list
       .filter((p) => picked.includes(p.id))
       .forEach((p, i) => {
         setTimeout(() => {
           const a = document.createElement('a');
           a.href = p.img;
-          a.download = `vecher-${event.id}-${p.id + 1}.jpg`;
+          a.download = `vecher-${event.id}-${p.id + 1}.${p.video ? 'mp4' : 'jpg'}`;
           document.body.appendChild(a);
           a.click();
           a.remove();
@@ -91,23 +151,16 @@ export default function EventView({ id }: { id: string }) {
       });
   };
 
-  /* «Найти себя»: лист по времени, потому что время — единственное, что гость помнит точно */
-  const around = wasThere
-    ? event.periods.find((p) => {
-        const [h, m] = wasThere.split(':').map(Number);
-        const t = (h % 24) * 60 + m;
-        return t >= p.from && t < p.to;
-      })
-    : undefined;
-
-  const showPeriod = (id: string | null) => {
-    setPeriod(id);
-    setFind(false);
-    requestAnimationFrame(() => {
-      const el = feed.current?.querySelector(`[data-period="${id ?? ''}"]`) ?? feed.current;
-      el?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    });
+  const openMoment = (m: string | null) => {
+    setMomentId(m);
+    setView('grid');
+    requestAnimationFrame(() => feed.current?.scrollTo({ top: 0 }));
   };
+
+  /* «Найти себя» открывает момент, в который попало время гостя; промах — все кадры. */
+  const around = wasThere
+    ? (base.find((m) => clockMinutes(wasThere) >= m.from && clockMinutes(wasThere) < m.to) ?? null)
+    : null;
 
   if (event.state === 'draft') {
     return (
@@ -133,17 +186,15 @@ export default function EventView({ id }: { id: string }) {
     );
   }
 
-  const total = list.length;
-
   return (
     <Shell
       active="Вечер"
       title="Вечер"
-      caption={`${frames(event.counts.all)} от ${event.sources} человек — в одном месте, по времени съёмки.`}
+      caption={`${frames(allCount)} от ${people(event.sources)} — в одном месте, по моментам.`}
       note={
         <>
-          <b>Гости принесли {event.counts.guests} кадров.</b> Фотограф не просил ни одного: они
-          залили сами по ссылке из чата — и вечер стал полнее, чем снимал он один.
+          <b>Гости принесли {guestCount} кадров.</b> Фотограф не просил ни одного: они залили сами
+          по ссылке из чата — и вечер стал полнее, чем снимал он один.
         </>
       }
     >
@@ -160,111 +211,97 @@ export default function EventView({ id }: { id: string }) {
         </button>
       </div>
 
-      <div className="cover">
-        <div className="img2" style={{ backgroundImage: `url(${event.cover})` }} />
-        <div className="grad" />
-        <div className="txt">
-          <div className="t">{event.title}</div>
-          <div className="l">
-            {event.venue} · {event.date}, {event.window}
-          </div>
-          <div className="c">
-            <span className="dot-ok" />
-            {frames(event.counts.all)} · {sources(event.sources)} · {event.counts.guests} принесли
-            гости
-          </div>
-        </div>
-      </div>
-
-      <div className="tabs">
-        <button className={`tab ${tab === 'all' ? 'on' : ''}`} onClick={() => setTab('all')}>
-          всё <b>{event.counts.all}</b>
-        </button>
-        <button className={`tab ${tab === 'photo' ? 'on' : ''}`} onClick={() => setTab('photo')}>
-          фотограф <b>{event.counts.photographer}</b>
-        </button>
-        <button className={`tab ${tab === 'guest' ? 'on' : ''}`} onClick={() => setTab('guest')}>
-          гости <b>{event.counts.guests}</b>
-        </button>
-      </div>
-
-      <div className="strip">
-        <div className="chips">
-          {chips.map((p) => (
-            <button
-              key={p.id}
-              className={`chip2 ${period === p.id ? 'on' : ''}`}
-              onClick={() => setPeriod(period === p.id ? null : p.id)}
-            >
-              {p.label}
-              <b>{p.count}</b>
-            </button>
-          ))}
-        </div>
-        {/* строки «весь вечер 19:00–02:00» больше нет: время живёт в подписи случая */}
-        {wasThere && (
-          <div className="hint2">
-            <button className="find" onClick={() => setFind(true)}>
-              Найти себя · вы были в {wasThere}
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div
-        className="feed"
-        ref={feed}
-        style={selecting ? { paddingBottom: 66 } : undefined}
-      >
-        {/* категория над кадрами: она же остаётся на экране, пока листаешь */}
-        <div className="flab">
-          {tab === 'all' ? 'всё' : tab === 'photo' ? 'фотограф' : 'гости'}
-          <b>{frames(total)}</b>
-        </div>
-
-        {total === 0 && (
-          <div className="fempty">
-            <b>Здесь пусто</b>
-            <span>
-              {chips.some((c) => c.count > 0)
-                ? 'В этом периоде нет кадров этой категории. Сбросьте фильтр.'
-                : 'Кадров этой категории в вечере нет.'}
-            </span>
-          </div>
-        )}
-
-        {chunks(list).map((group) => (
-          <div key={group[0].id} data-period={group[0].period ?? ''}>
-            <div
-              className={`glab ${
-                moment && group[0].time.slice(0, 2) === moment.time.slice(0, 2) ? 'mom' : ''
-              }`}
-            >
-              {group[0].time}
-              {moment && group[0].time.slice(0, 2) === moment.time.slice(0, 2) && (
-                <span className="mlab">{moment.text}</span>
-              )}
+      {view === 'list' && (
+        <>
+          <div className="elist">
+            <div className="eover">
+              {event.date}
+              {dow ? `, ${dow}` : ''}
             </div>
-            {[0, 1].map((row) => {
-              const slice = group.slice(row * 3, row * 3 + 3);
-              if (slice.length === 0) return null;
-              return (
-                <div className="row3" key={row}>
-                  {slice.map((q) => (
-                    <Tile
-                      key={q.id}
-                      photo={q}
-                      picked={picked.includes(q.id)}
-                      onTap={tap}
-                      onLong={long}
-                    />
-                  ))}
-                </div>
-              );
-            })}
+            <div className="eh1">{event.title}</div>
+            <div className="evenue">{event.venue}</div>
+            <div className="estats">
+              <span className="dot-ok" />
+              <b>{frames(allCount)}</b> · {people(event.sources)} · {guestCount} принесли гости
+            </div>
+
+            <div className="esec">
+              <span>Моменты</span>
+              <span>{moments.length}</span>
+            </div>
+
+            <div className="erows">
+              {moments.map((m) => (
+                <button className="erow" key={m.id} onClick={() => openMoment(m.id)}>
+                  <span
+                    className="eth"
+                    style={{ backgroundImage: `url(${m.photos[0]?.img})` }}
+                    aria-hidden="true"
+                  />
+                  <span className="etx">
+                    <b>{m.label}</b>
+                    <span>
+                      {frames(m.count)} ·{' '}
+                      {m.rest ? 'без разбора' : m.mine ? 'только что' : `${clock(m.from)}–${clock(m.to)}`}
+                    </span>
+                  </span>
+                  <span className="ech">›</span>
+                </button>
+              ))}
+            </div>
           </div>
-        ))}
-      </div>
+
+          <div className="efoot">
+            {wasThere ? (
+              <button className="find" onClick={() => openMoment(around?.id ?? null)}>
+                Найти себя · вы были в {wasThere}
+              </button>
+            ) : (
+              <span />
+            )}
+            <button className="allbtn" onClick={() => openMoment(null)}>
+              Все {allCount} кадров ›
+            </button>
+          </div>
+        </>
+      )}
+
+      {view === 'grid' && (
+        <>
+          <div className="eghead">
+            <button className="grb" onClick={() => setView('list')}>
+              ‹ Моменты
+            </button>
+            <b>{active?.label ?? 'Все кадры'}</b>
+            <span>{frames(list.length)}</span>
+          </div>
+
+          <div className="feed" ref={feed} style={selecting ? { paddingBottom: 66 } : undefined}>
+            {chunks(list).map((group) => (
+              <div key={group[0].id}>
+                <div className="glab">{group[0].time}</div>
+                {[0, 1].map((row) => {
+                  const slice = group.slice(row * 3, row * 3 + 3);
+                  if (slice.length === 0) return null;
+                  return (
+                    <div className="row3" key={row}>
+                      {slice.map((q) => (
+                        <Tile
+                          key={q.id}
+                          photo={q}
+                          picked={picked.includes(q.id)}
+                          onTap={tap}
+                          onLong={long}
+                        />
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
 
       {selecting && (
         <div className="selbar">
@@ -284,46 +321,7 @@ export default function EventView({ id }: { id: string }) {
         </div>
       )}
 
-      {open !== null && (
-        <Lightbox photos={list} start={open} onClose={() => setOpen(null)} />
-      )}
-
-      {find && wasThere && (
-        <>
-          <button className="scrim" onClick={() => setFind(false)} aria-label="Закрыть" />
-          <div className="sheet">
-            <div className="grab" />
-            <div className="st">Найти себя</div>
-            <div className="hint3 left">
-              Гость помнит время, а не номер кадра. Выберите, когда вы были на вечере, — лента
-              откроется на этих часах.
-            </div>
-            <div className="chips">
-              {chips.map((p) => (
-                <button
-                  key={p.id}
-                  className={`chip2 ${period === p.id ? 'on' : ''}`}
-                  onClick={() => showPeriod(p.id)}
-                >
-                  {p.label}
-                  <b>{p.count}</b>
-                </button>
-              ))}
-            </div>
-            <div className="row2">
-              <button className="primary" onClick={() => showPeriod(around?.id ?? event.periods[0]?.id ?? null)}>
-                Кадры вокруг {wasThere}
-              </button>
-              <button className="ghost2" onClick={() => showPeriod(null)}>
-                Весь вечер
-              </button>
-            </div>
-            <div className="hint3">
-              Были в {wasThere} — это отрезок {around?.label ?? event.window}.
-            </div>
-          </div>
-        </>
-      )}
+      {open !== null && <Lightbox photos={list} start={open} onClose={() => setOpen(null)} />}
 
       {sheet && (
         <>

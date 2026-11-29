@@ -113,12 +113,12 @@
 .lpin .nm {
   position: absolute;
   left: 50%;
-  top: calc(var(--pin, 52px) + 6px);
+  top: calc(var(--pin, 52px) + 4px);
   transform: translateX(-50%);
   width: max-content;
   max-width: 140px;
   /* поля одинаковые со всех сторон: сбоку не должно быть шире, чем сверху */
-  padding: 2px 3px;
+  padding: 2px 2px;
   border-radius: 5px;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -162,10 +162,11 @@
   bottom: calc(100% + 2px);
   transform: translateX(-50%);
 }
-/* у одиночного пина кнопка на 8 px больше кружка: 2 px от края кнопки — это 2 px от кружка */
-.lpin .nm.nm-r { left: calc(100% - 2px); }
-.lpin .nm.nm-l { right: calc(100% - 2px); }
-.lpin .nm.nm-t { bottom: calc(100% - 2px); }
+/* у одиночного пина кнопка на 8 px больше кружка: 4 px от края кнопки — это край кружка,
+   подпись касается его без зазора. */
+.lpin .nm.nm-r { left: calc(100% - 4px); }
+.lpin .nm.nm-l { right: calc(100% - 4px); }
+.lpin .nm.nm-t { bottom: calc(100% - 4px); }
 
 .lpin.on .pc { border-color: var(--ink); }
 .lpin.on { z-index: 500; }
@@ -593,6 +594,7 @@
 /* вторая полоса: что выбрано — дата, часы, длина — и сброс справа.
    Стоит между днями и лентой: подпись выбора рядом с лентой, а не под ней. */
 .msum {
+  position: relative;
   display: flex;
   align-items: baseline;
   justify-content: center;
@@ -615,13 +617,16 @@
 .msum b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .msum span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .msum .rst {
-  margin-left: 2px;
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   color: #8d8a83;
-  padding: 2px 0 2px 6px;
+  padding: 4px;
 }
 .msum .rst:hover { color: var(--mint-dark); }
 .msum .rst svg { display: block; }
