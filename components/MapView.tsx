@@ -102,11 +102,13 @@ export default function MapView() {
   const hourPart = Math.floor((mins % DAY) / 60);
   const minPart = mins % 60;
   const durText =
-    dayPart > 0
-      ? `${dayPart} ${plural(dayPart, 'сутки', 'суток', 'суток')}${hourPart ? ` ${hourPart} ч` : ''}`
-      : minPart === 0
-        ? `${hourPart} ч`
-        : `${hourPart} ч ${minPart} мин`;
+    mins === DAY
+      ? 'сутки'
+      : dayPart >= 2
+        ? `${dayPart} ${plural(dayPart, 'сутки', 'суток', 'суток')}${hourPart ? ` ${hourPart} ч` : ''}`
+        : minPart === 0
+          ? `${hourPart} ч`
+          : `${hourPart} ч ${minPart} мин`;
   const dateText =
     dayA === dayB
       ? `${DAYS[dayA].label}, ${DAYS[dayA].dow}`
