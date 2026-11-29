@@ -134,6 +134,43 @@ export default [
     },
   },
   {
+    name: 'карта: возврат из вечера держит окно и камеру',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => document.querySelectorAll('.lpin, .lstack').length > 0, 45000, 'пины');
+      await h.sleep(1200);
+      /* выбираем 13–14 июля и подходим ближе: это и должно вернуться */
+      await h.click(h.page, '.days button', 3);
+      await h.sleep(400);
+      await h.click(h.page, '.days button', 4);
+      await h.sleep(600);
+      await h.click(h.page, '.maplibregl-ctrl-zoom-in');
+      await h.sleep(1100);
+      await h.click(h.page, '.maplibregl-ctrl-zoom-in');
+      await h.sleep(1300);
+      const before = await h.page.evaluate(() => ({
+        from: Number(document.querySelector('.rail').dataset.from),
+        to: Number(document.querySelector('.rail').dataset.to),
+        zoom: Number(document.querySelector('.lmap').dataset.zoom),
+      }));
+      await h.click(h.page, '.mslist');
+      await h.sleep(400);
+      await h.click(h.page, '.mlist .mrow');
+      await h.waitFor(() => !!document.querySelector('.ehead .rb'), 8000, 'вечер');
+      await h.click(h.page, '.ehead .rb');
+      await h.waitFor(() => document.querySelectorAll('.lpin, .lstack').length > 0, 45000, 'пины после возврата');
+      await h.sleep(1200);
+      const after = await h.page.evaluate(() => ({
+        from: Number(document.querySelector('.rail').dataset.from),
+        to: Number(document.querySelector('.rail').dataset.to),
+        zoom: Number(document.querySelector('.lmap').dataset.zoom),
+      }));
+      h.eq(after.from, before.from, 'окно сбросилось на возврате: начало');
+      h.eq(after.to, before.to, 'окно сбросилось на возврате: конец');
+      h.near(after.zoom, before.zoom, 0.3, 'камера вернулась не туда, откуда уходили');
+    },
+  },
+  {
     name: 'лайтбокс: скачивание и лайк',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');

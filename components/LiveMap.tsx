@@ -21,6 +21,8 @@ type Props = {
   onCollapse: () => void;
   onCluster: (items: MapEvent[]) => void;
   onBlank: (point: Blank) => void;
+  /** уходим в вечер: карта запомнит окно и камеру, чтобы вернуться туда же */
+  onNavigate?: () => void;
 };
 
 const STYLE = 'https://tiles.openfreemap.org/styles/positron';
@@ -66,6 +68,7 @@ export default function LiveMap({
   onCollapse,
   onCluster,
   onBlank,
+  onNavigate,
 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<import('maplibre-gl').Map | null>(null);
@@ -88,6 +91,25 @@ export default function LiveMap({
   const initial = useRef(events);
   const observer = useRef<ResizeObserver | null>(null);
   const startZoom = useRef(13);
+  /* приход «назад» из вечера: камеру ставим туда, где человек был, а не в общий охват.
+     Читаем один раз при монтировании — родитель снимает метку в своём эффекте. */
+  const restoreCam = useRef<{ lng: number; lat: number; zoom: number } | null>(
+    (() => {
+      try {
+        if (sessionStorage.getItem('ep:map-back') !== '1') return null;
+        if (new URLSearchParams(window.location.search).get('pin')) return null;
+        const raw = JSON.parse(sessionStorage.getItem('ep:map-cam') ?? 'null') as
+          | { lng?: number; lat?: number; zoom?: number }
+          | null;
+        if (!raw) return null;
+        const { lng, lat, zoom } = raw;
+        if (![lng, lat, zoom].every((v) => typeof v === 'number' && Number.isFinite(v))) return null;
+        return { lng: lng as number, lat: lat as number, zoom: zoom as number };
+      } catch {
+        return null;
+      }
+    })(),
+  );
   /* выбранный вечер читаем из ref: подписи расставляются без пересборки пинов */
   const activeRef = useRef<string | null>(activeId);
   activeRef.current = activeId;
@@ -246,6 +268,18 @@ export default function LiveMap({
       ro.observe(box.current);
       observer.current = ro;
 
+      m.on('moveend', () => {
+        try {
+          const c = m.getCenter();
+          sessionStorage.setItem(
+            'ep:map-cam',
+            JSON.stringify({ lng: c.lng, lat: c.lat, zoom: m.getZoom() }),
+          );
+        } catch {
+          /* приватный режим: камера не запомнится */
+        }
+      });
+
       m.on('load', () => {
         ready.current = true;
         setLoaded(true);
@@ -263,8 +297,14 @@ export default function LiveMap({
           }
         });
 
+        const cam0 = restoreCam.current;
+        if (cam0) {
+          startZoom.current = cam0.zoom;
+          m.jumpTo({ center: [cam0.lng, cam0.lat], zoom: cam0.zoom });
+        }
+
         const pts = initial.current.map((e) => [e.lng, e.lat] as [number, number]);
-        if (pts.length > 1) {
+        if (!cam0 && pts.length > 1) {
           const b = new maplibregl.LngLatBounds(pts[0], pts[0]);
           pts.slice(1).forEach((pt) => b.extend(pt));
           /* охват считаем по размеру полотна: fitBounds до первого resize врёт */
@@ -711,6 +751,7 @@ export default function LiveMap({
             data-id={active.id}
             href={active.href ?? `/e/${active.id}/`}
             aria-label={`Открыть ${active.title}`}
+            onClick={() => onNavigate?.()}
           >
             <span className="ar" aria-hidden="true">
               ›

@@ -34,9 +34,29 @@ const winOf = (e: MapEvent): Win => {
   return [Math.max(START, start - 30), Math.min(END, end + 30)];
 };
 
+/* вернулись из вечера: окно и камера те же, что были при уходе.
+   Своя память, а не «сейчас ±2 часа», иначе фильтр сбрасывался на каждом возврате. */
+const BACK = 'ep:map-back';
+const WIN_KEY = 'ep:map-win';
+
+const startWin = (): Win => {
+  try {
+    if (sessionStorage.getItem(BACK) !== '1') return OPEN;
+    if (new URLSearchParams(window.location.search).get('pin')) return OPEN;
+    const raw = JSON.parse(sessionStorage.getItem(WIN_KEY) ?? 'null') as unknown;
+    if (!Array.isArray(raw) || raw.length !== 2) return OPEN;
+    const [a, b] = raw as [number, number];
+    if (![a, b].every((v) => typeof v === 'number' && Number.isFinite(v))) return OPEN;
+    if (a < 0 || b > 7 * 1440 || b - a < 180) return OPEN;
+    return [a, b];
+  } catch {
+    return OPEN;
+  }
+};
+
 export default function MapView() {
   const router = useRouter();
-  const [win, setWin] = useState<Win>(OPEN);
+  const [win, setWin] = useState<Win>(startWin);
   const [picked, setPicked] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [cluster, setCluster] = useState<MapEvent[] | null>(null);
@@ -47,6 +67,33 @@ export default function MapView() {
   const [list, setList] = useState(false);
 
   useEffect(() => setCreated(readCreated()), []);
+
+  /* окно запоминаем на каждое движение: при возврате оно встанет как было */
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(WIN_KEY, JSON.stringify(win));
+    } catch {
+      /* приватный режим: окно не запомнится */
+    }
+  }, [win]);
+
+  /* метку «вернулись с карты» снимаем после монтирования: её читают и карта, и окно */
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(BACK);
+    } catch {
+      /* нечего снимать */
+    }
+  }, []);
+
+  /* уходим в вечер: следующий заход на карту восстановит окно и камеру */
+  const markLeave = () => {
+    try {
+      sessionStorage.setItem(BACK, '1');
+    } catch {
+      /* приватный режим */
+    }
+  };
 
   /* вернулись из вечера, открытого строкой списка: список остаётся открытым —
      «назад» возвращает на тот экран, откуда пришли, а не на голую карту */
@@ -219,6 +266,7 @@ export default function MapView() {
           onPick={pickPin}
           onCollapse={() => setOpen(false)}
           onCluster={(items) => setCluster(items)}
+          onNavigate={markLeave}
           onBlank={(p) => {
             setOpen(false);
             setCluster(null);
@@ -251,6 +299,7 @@ export default function MapView() {
                   key={e.id}
                   className="mrow"
                   onClick={() => {
+                    markLeave();
                     try {
                       sessionStorage.setItem('ep:map-list', '1');
                     } catch {
