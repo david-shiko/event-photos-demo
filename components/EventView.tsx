@@ -20,6 +20,7 @@ import {
 } from '@/lib/data';
 import { readUploaded, useCopy } from '@/lib/client';
 import { readUploads } from '@/lib/uploads';
+import Back from './Nav';
 
 type View = 'list' | 'grid';
 
@@ -38,8 +39,6 @@ export default function EventView({ id }: { id: string }) {
   const [selecting, setSelecting] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [sheet, setSheet] = useState(false);
-  /* время гостя появляется только после его загрузки: EXIF знает, когда снят кадр */
-  const [wasThere, setWasThere] = useState<string | null>(null);
   /* кадры, которые гость правда залил: лежат в IndexedDB, а не в памяти вкладки */
   const [uploads, setUploads] = useState<Photo[]>([]);
   const feed = useRef<HTMLDivElement | null>(null);
@@ -76,8 +75,6 @@ export default function EventView({ id }: { id: string }) {
       made.forEach((u) => URL.revokeObjectURL(u));
     };
   }, [event.id]);
-
-  useEffect(() => setWasThere(readUploaded(event.id)), [event.id]);
 
   const photos = useMemo(
     () => [...uploads, ...event.photos].sort((a, b) => clockMinutes(a.time) - clockMinutes(b.time)),
@@ -157,11 +154,6 @@ export default function EventView({ id }: { id: string }) {
     requestAnimationFrame(() => feed.current?.scrollTo({ top: 0 }));
   };
 
-  /* «Найти себя» открывает момент, в который попало время гостя; промах — все кадры. */
-  const around = wasThere
-    ? (base.find((m) => clockMinutes(wasThere) >= m.from && clockMinutes(wasThere) < m.to) ?? null)
-    : null;
-
   if (event.state === 'draft') {
     return (
       <Shell
@@ -199,11 +191,9 @@ export default function EventView({ id }: { id: string }) {
       }
     >
       <div className="ehead">
-        <Link className="rb" href="/" aria-label="На карту">
-          ‹
-        </Link>
+        <Back className="rb" fallback="/" label="Назад" />
         <span className="sp" />
-        <Link className="up" href="/u/">
+        <Link className="up" href={`/u/?e=${event.id}`}>
           <i>↑</i> Загрузить
         </Link>
         <button className="qr" onClick={() => setSheet(true)} aria-label="Ссылка и QR">
@@ -256,14 +246,6 @@ export default function EventView({ id }: { id: string }) {
               ))}
             </div>
           </div>
-
-          {wasThere && (
-            <div className="efoot">
-              <button className="find" onClick={() => openMoment(around?.id ?? null)}>
-                Найти себя · вы были в {wasThere}
-              </button>
-            </div>
-          )}
         </>
       )}
 

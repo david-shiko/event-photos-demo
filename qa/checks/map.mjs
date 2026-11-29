@@ -80,8 +80,9 @@ export const state = (page) =>
       sumB: document.querySelector('.msum b')?.textContent ?? '',
       sumS: document.querySelector('.msum span')?.textContent ?? '',
       reset: !!document.querySelector('.msum .rst'),
-      /* пикселей на минуту: лента вжата в экран, масштаб меняется от дней */
-      scale: tr.getBoundingClientRect().width / ((dayB - dayA + 1) * 1440),
+      /* пикселей на минуту ленты: она не длиннее двух суток, первая и последняя половина — дни */
+      rspan: Number(rail.dataset.span),
+      scale: tr.getBoundingClientRect().width / Number(rail.dataset.span),
       ticks: [...document.querySelectorAll('.rtick em')].map((e) => e.textContent).join(' '),
       listLabel: document.querySelector('.mslist')?.textContent.trim() ?? '',
       listOpen: !!document.querySelector('.mlist'),
@@ -344,8 +345,12 @@ export default [
       const s = await state(h.page);
       h.eq(s.from, 0, 'начало окна');
       h.eq(s.to, 7 * 1440, 'конец окна: ждали всю неделю');
-      h.eq(s.slots, 0, 'на неделе часовых делений нет');
-      h.eq(s.step, 1440, 'на неделе шаг подписей — сутки');
+      /* лента часов не длиннее двух суток: первый день и последний, дни между — целиком */
+      h.eq(s.rspan, 2 * 1440, 'лента на неделе длиннее двух суток');
+      h.eq(s.slots, 48, 'на неделе не 48 часовых делений');
+      h.eq(s.step, 360, 'на неделе шаг подписей не шесть часов');
+      h.eq(s.ticks, '00:00 06:00 12:00 18:00 00:00 06:00 12:00 18:00 00:00', 'на неделе подписи не часы');
+      h.eq(await h.page.$$eval('.rcut', (els) => els.length), 1, 'на неделе не одна граница суток');
       h.ok(s.sumS.includes('7 суток'), `в строке выбора «${s.sumS}»`);
     },
   },
@@ -842,6 +847,31 @@ export default [
       });
       h.eq(s.cuts, 1, 'на двух сутках не одна граница');
       h.ok(s.mid < 3, `граница суток не по середине ленты: ${s.mid} px`);
+    },
+  },
+  {
+    name: 'лента: тап по часам ставит край, тап по краю растягивает его',
+    run: async (h) => {
+      await openDay(h, 2);
+      const box = await h.boxOf(h.page, '.rtrack');
+      /* 12 июля целиком: тап в четверти ленты ставит начало на 06:00 */
+      await h.page.mouse.click(Math.round(box.x + box.w * 0.25), Math.round(box.y + 10));
+      await h.sleep(600);
+      const a = await state(h.page);
+      h.eq(a.from, 2 * 1440 + 360, 'тап по ленте не поставил начало на 06:00');
+      /* повторный тап по тому же краю растягивает его до начала суток */
+      await h.page.mouse.click(Math.round(box.x + box.w * 0.25), Math.round(box.y + 10));
+      await h.sleep(600);
+      const b = await state(h.page);
+      h.eq(b.from, 2 * 1440, 'повторный тап по краю не растянул его на сутки');
+      /* на двух сутках тап по второй половине ставит конец последнего дня */
+      await h.click(h.page, '.days button', 3);
+      await h.sleep(700);
+      const wide = await h.boxOf(h.page, '.rtrack');
+      await h.page.mouse.click(Math.round(wide.x + wide.w * 0.875), Math.round(wide.y + 10));
+      await h.sleep(600);
+      const c = await state(h.page);
+      h.eq(c.to, 3 * 1440 + 1080, 'тап по второй половине не поставил конец на 18:00');
     },
   },
   {

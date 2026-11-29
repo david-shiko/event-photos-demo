@@ -4,9 +4,12 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { mapEvents, evenings, frames } from '@/lib/data';
 
+/* пример вечера для меню — первый из данных, а не записанный в код адрес */
+const sample = mapEvents.find((e) => e.featured) ?? mapEvents[0];
+
 const NAV = [
   { href: '/', label: 'Карта', icon: '1' },
-  { href: '/e/7kd2qf9xm/', label: 'Вечер', icon: '2' },
+  { href: `/e/${sample.id}/`, label: 'Вечер', icon: '2' },
   { href: '/u/', label: 'Загрузка', icon: '3' },
   { href: '/photographer/', label: 'Кабинет', icon: '4' },
   { href: '/new/', label: 'Новый вечер', icon: '5' },

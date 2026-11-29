@@ -53,7 +53,7 @@ export function markUploaded(eventId: string, time: string) {
     all[eventId] = time;
     window.localStorage.setItem(WAS, JSON.stringify(all));
   } catch {
-    /* приватный режим — гость просто не увидит «найти себя» */
+    /* приватный режим — кадры гостя просто получат время по умолчанию */
   }
 }
 

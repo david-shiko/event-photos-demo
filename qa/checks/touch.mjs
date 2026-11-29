@@ -457,7 +457,10 @@ export default [
       h.ok(lists.length > 0, 'ни под одной стопкой нет столбика названий');
       const one = lists.find((c) => c.rows.filter((r) => !/^ещё /.test(r)).length >= 2) ?? lists[0];
       h.ok(one.rows.length >= 2, `под стопкой одна строка: ${one.rows.join(' | ')}`);
-      h.ok(one.rows.length <= 21, `строк ${one.rows.length}: предел двадцать плюс «ещё»`);
+      /* в стопке не больше пяти названий, остальное — «ещё N» */
+      const names = one.rows.filter((r) => !/^ещё /.test(r));
+      h.ok(names.length <= 5, `названий ${names.length}: предел пять`);
+      h.ok(one.rows.length <= 6, `строк ${one.rows.length}: пять названий плюс «ещё»`);
       h.ok(
         one.rows.every((r) => r.length > 1),
         `пустая строка в столбике: ${JSON.stringify(one.rows)}`,

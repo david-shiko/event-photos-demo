@@ -426,10 +426,10 @@
 .mrow:active { background: #f7f4ee; }
 /* аватар вечера в списке: та же обложка, что на пине, — строка узнаётся без чтения */
 .mrow .mav {
-  width: 34px;
-  height: 34px;
+  width: 41px;
+  height: 41px;
   flex: none;
-  border-radius: 10px;
+  border-radius: 12px;
   background-size: cover;
   background-position: center;
   background-color: #eae5da;
@@ -681,10 +681,6 @@
     transparent 1px var(--h, 4.17%)
   );
 }
-/* на трёх сутках и больше час тоньше пикселя: делений часов нет, подписи — дни */
-.rail.day .rbar::after,
-.rail.day .rfill::after { background-image: none; }
-.rail.day .rtick em { font-weight: 650; color: #8d8a83; }
 /* стык суток: белая черта в тёмном крае видна и на зелёной заливке, и на светлом треке */
 .rcut {
   position: absolute;

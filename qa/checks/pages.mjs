@@ -114,14 +114,23 @@ export default [
     },
   },
   {
-    name: 'вечер: назад на карту',
+    name: 'вечер: назад возвращает на тот экран, откуда пришли',
     run: async (h) => {
-      await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => !!document.querySelector('.ehead .rb'), 15000, 'стрелка назад');
+      /* пришли из списка вечеров: назад — карта со списком, а не голая карта */
+      await h.go('/');
+      await h.waitFor(() => !!document.querySelector('.mslist'), 15000, 'кнопка списка');
+      await h.click(h.page, '.mslist');
+      await h.sleep(400);
+      await h.click(h.page, '.mlist .mrow');
+      await h.waitFor(() => !!document.querySelector('.ehead .rb'), 8000, 'вечер');
       await h.click(h.page, '.ehead .rb');
       await h.sleep(900);
-      const href = await h.page.evaluate(() => location.pathname);
-      h.eq(href, `${h.prefix}/`, 'адрес после «назад»');
+      const s = await h.page.evaluate(() => ({
+        path: location.pathname,
+        list: !!document.querySelector('.mlist'),
+      }));
+      h.eq(s.path, `${h.prefix}/`, 'адрес после «назад»');
+      h.ok(s.list, 'назад вернул на карту без списка, хотя пришли из списка');
     },
   },
   {
@@ -168,8 +177,11 @@ export default [
       await h.waitFor(() => !!document.querySelector('.pick'), 15000, 'кнопка выбора файлов');
       const s = await h.page.evaluate(() => {
         const inp = document.querySelector('input[type=file]');
+        const txt = document.body.innerText;
         return {
           who: !!document.querySelector('.upl .who'),
+          anya: /Аня|Ани\b/.test(txt),
+          evlink: !!document.querySelector('.top .act a'),
           accept: inp?.getAttribute('accept') ?? '',
           multiple: !!inp?.multiple,
           picks: document.querySelectorAll('.upl .pick').length,
@@ -179,6 +191,8 @@ export default [
       h.eq(s.accept, 'image/*,video/*', 'выбор принимает не фото и видео');
       h.eq(s.multiple, true, 'нельзя выбрать пачку файлов');
       h.eq(s.picks, 1, 'кнопка выбора не одна');
+      h.ok(!s.anya, 'на загрузке без вечера стоит чужой вечер');
+      h.ok(!s.evlink, 'загрузка без ?e= ссылается на конкретный вечер');
     },
   },
   {
@@ -200,6 +214,39 @@ export default [
       h.eq(head, count, 'в шапке гостей другое число, чем на вечере');
       const named = await h.page.evaluate(() => document.querySelectorAll('.grow:not(.anon)').length);
       h.ok(named > 0, 'в списке гостей никто не представился');
+    },
+  },
+  {
+    name: 'гости: вкладки делят список на представившихся и безымянных',
+    run: async (h) => {
+      await h.go('/e/7kd2qf9xm/guests/');
+      await h.waitFor(() => document.querySelectorAll('.grow').length > 0, 15000, 'список гостей');
+      const tabs = await h.page.$$eval('.gtabs button', (els) => els.map((e) => e.textContent.trim()));
+      h.eq(tabs.length, 3, `вкладок ${tabs.length}: ждали три`);
+      h.ok(!(await h.page.$('.gsum')), 'над списком осталась строка «представились сами»');
+      const all = await h.page.$$eval('.grow', (els) => els.length);
+      const named = await h.page.$$eval('.grow:not(.anon)', (els) => els.length);
+      h.eq(Number((tabs[1].match(/(\d+)/) ?? [])[1]), named, 'во вкладке «Представились» не то число');
+      h.eq(Number((tabs[2].match(/(\d+)/) ?? [])[1]), all - named, 'во вкладке «Без имени» не то число');
+      await h.click(h.page, '.gtabs button', 2);
+      await h.sleep(300);
+      const anon = await h.page.evaluate(() => ({
+        rows: document.querySelectorAll('.grow').length,
+        clean: document.querySelectorAll('.grow:not(.anon)').length,
+      }));
+      h.eq(anon.rows, all - named, 'вкладка «Без имени» показала не всех безымянных');
+      h.eq(anon.clean, 0, 'во вкладке «Без имени» есть именованные гости');
+      await h.click(h.page, '.gtabs button', 1);
+      await h.sleep(300);
+      const only = await h.page.evaluate(() => ({
+        rows: document.querySelectorAll('.grow').length,
+        anon: document.querySelectorAll('.grow.anon').length,
+      }));
+      h.eq(only.rows, named, 'вкладка «Представились» показала не всех');
+      h.eq(only.anon, 0, 'во вкладке «Представились» есть безымянные');
+      await h.click(h.page, '.gtabs button', 0);
+      await h.sleep(300);
+      h.eq(await h.page.$$eval('.grow', (els) => els.length), all, 'вкладка «Все» не вернула весь список');
     },
   },
 ];

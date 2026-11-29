@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Back from './Nav';
 import { useCopy } from '@/lib/client';
 
 /** Экран вечера, у которого ещё нет кадров: черновик, оплаченный вечер до съёмки, пустой пул. */
@@ -28,9 +29,7 @@ export default function PreEvent({
         <div className="img2" style={{ backgroundImage: `url(${cover})` }} />
         <div className="grad" />
         <div className="bar2">
-          <Link className="rb" href="/" aria-label="Назад на карту">
-            ‹
-          </Link>
+          <Back className="rb" fallback="/" label="Назад" />
         </div>
         <div className="txt">
           <div className="t">{title}</div>

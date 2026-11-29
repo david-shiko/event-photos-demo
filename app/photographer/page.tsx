@@ -55,7 +55,7 @@ export default function Page() {
 
       <div className="cab">
         <div className="hi">
-          <div className="n">Аня, привет</div>
+          <div className="n">{cabinet.name.split(' ')[0]}, привет</div>
           <div className="m">ноябрь · 2 вечера · 1 черновик</div>
         </div>
 

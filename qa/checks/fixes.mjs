@@ -61,7 +61,7 @@ export default [
         };
       });
       h.ok(/Загрузить/.test(s.up), `в шапке не «Загрузить»: «${s.up}»`);
-      h.ok(/\/u\/?$/.test(s.href), `загрузка ведёт не туда: ${s.href}`);
+      h.ok(/\/u\/\?e=7kd2qf9xm$/.test(s.href), `загрузка ведёт не туда: ${s.href}`);
       h.ok(s.top >= 0 && s.top < 70, `загрузка не вверху экрана: y=${s.top.toFixed(0)}`);
       h.ok(s.tall >= 44, `кнопка загрузки ${s.tall.toFixed(0)} px, ждали ≥44`);
       h.ok(!s.foot, 'внизу снова висит панель');
@@ -126,15 +126,28 @@ export default [
     },
   },
   {
-    name: 'найти себя: кнопка только после загрузки и ведёт в свой момент',
+    name: 'загрузка: назад возвращает в свой вечер, кадры гостя видны',
     run: async (h) => {
-      await h.go('/e/7kd2qf9xm/');
+      await h.go('/e/jazz-sol/');
       await clearGuest(h);
-      await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 15000, 'моменты');
-      h.ok(!(await h.page.$('.efoot .find')), '«найти себя» висит у гостя, который ничего не заливал');
+      await h.go('/e/jazz-sol/');
+      await h.waitFor(() => !!document.querySelector('.ehead .up'), 15000, 'кнопка «Загрузить»');
+      h.ok(!(await h.page.$('.efoot')), 'внизу вечера остался подвал с «найти себя»');
 
-      await h.go('/u/');
+      /* загрузка принадлежит вечеру, из которого открыта, а не записанному в код */
+      await h.click(h.page, '.ehead .up');
+      await h.waitFor(() => !!document.querySelector('.drop .pick'), 15000, 'экран загрузки');
+      const act = await h.page.$eval('.top .act', (el) => (el.textContent ?? '').trim()).catch(() => '');
+      h.ok(/Джаз/.test(act), `в шапке загрузки не тот вечер: «${act}»`);
+      await h.click(h.page, '.top .rb');
+      await h.sleep(800);
+      h.eq(
+        await h.page.evaluate(() => location.pathname),
+        `${h.prefix}/e/jazz-sol/`,
+        'назад из загрузки вернул не в свой вечер',
+      );
+
+      await h.click(h.page, '.ehead .up');
       await h.waitFor(() => !!document.querySelector('.drop .pick'), 15000, 'экран загрузки');
       /* настоящий выбор файла: системное окно, а не подставные имена */
       await h.page.locator('input[type=file]').setInputFiles(['public/img/p1.jpg']);
@@ -142,24 +155,14 @@ export default [
       await h.click(h.page, '.pickline .go');
       await h.waitFor(() => /Спасибо/.test(document.body.innerText), 30000, 'загрузка гостя');
 
-      await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => !!document.querySelector('.efoot .find'), 15000, 'кнопка «найти себя»');
-      const all = await h.page.$$eval('.erow .etx span', (els) =>
-        els.reduce((a, el) => a + Number((el.textContent.match(/(\d+) кадр/) ?? [])[1] ?? 0), 0),
+      await h.click(h.page, '.top .rb');
+      await h.waitFor(
+        () => [...document.querySelectorAll('.erow .etx b')].some((b) => /Ваши кадры/.test(b.textContent ?? '')),
+        15000,
+        'момент «Ваши кадры»',
       );
-      const label = await h.page.$eval('.efoot .find', (el) => el.textContent ?? '');
-      h.ok(/21:40/.test(label), `в кнопке нет времени гостя: «${label}»`);
-      await h.click(h.page, '.efoot .find');
-      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 8000, 'сетка вокруг 21:40');
-      const s = await h.page.evaluate(() => ({
-        head: document.querySelector('.eghead b')?.textContent ?? '',
-        tiles: document.querySelectorAll('.feed .th').length,
-      }));
-      h.ok(/Речи/.test(s.head), `открылся не тот момент: «${s.head}»`);
-      h.ok(s.tiles > 0 && s.tiles < all, `сетка не сузилась: ${s.tiles} из ${all}`);
+      h.ok(!(await h.page.$('.efoot')), 'после загрузки внизу вечера появился подвал');
 
-      await h.click(h.page, '.grb');
-      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 5000, 'назад к моментам');
       await h.click(h.page, '.erow');
       await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 8000, 'сетка момента');
       await h.click(h.page, '.feed .th', 0);

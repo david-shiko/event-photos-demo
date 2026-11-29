@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import Shell from './Shell';
-import { plural } from '@/lib/data';
+import Back from './Nav';
+import { mapEvents, plural } from '@/lib/data';
 import { markUploaded } from '@/lib/client';
 import { removeUpload, saveUpload } from '@/lib/uploads';
 
@@ -26,9 +27,10 @@ const isVideo = (f: File) => f.type.startsWith('video/') || /\.(mov|mp4|m4v|webm
 
 type St = 'wait' | 'run' | 'done' | 'off' | 'err';
 
-const EVENT = '7kd2qf9xm';
-
 export default function Uploader() {
+  /* вечер, в который льём: приходит ссылкой ?e=…, а не записан в код.
+     Без него экран работает как демо загрузки — счётчики вечера не трогает. */
+  const [ev, setEv] = useState<{ id: string; title: string } | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [chosen, setChosen] = useState(false);
   const [progress, setProgress] = useState<Record<string, number>>({});
@@ -55,9 +57,14 @@ export default function Uploader() {
   );
 
   useEffect(() => {
-    /* гость залил кадр — теперь мы знаем время съёмки и можем показать «найти себя» */
-    if (done) markUploaded(EVENT, '21:40');
-  }, [done]);
+    const id = new URLSearchParams(window.location.search).get('e');
+    setEv(mapEvents.find((e) => e.id === id) ?? null);
+  }, []);
+
+  useEffect(() => {
+    /* гость залил кадр — время съёмки запоминаем за вечером, а не за экраном */
+    if (done) markUploaded(ev?.id ?? 'demo', '21:40');
+  }, [done, ev]);
 
   const take = (list: FileList | null) => {
     const files = [...(list ?? [])].slice(0, 20);
@@ -106,7 +113,7 @@ export default function Uploader() {
       setProgress((p) => ({ ...p, [f.id]: 8 }));
       let key = '';
       try {
-        key = await saveUpload(EVENT, f.file);
+        key = await saveUpload(ev?.id ?? 'demo', f.file);
       } catch {
         setState((s) => ({ ...s, [f.id]: 'err' }));
         setErr('Не хватило места в браузере. Уберите пару файлов и попробуйте снова.');
@@ -160,13 +167,15 @@ export default function Uploader() {
       }
     >
       <div className="top">
-        <Link className="rb" href="/e/7kd2qf9xm/" aria-label="Назад в вечер">
-          ‹
-        </Link>
+        <Back className="rb" fallback="/" label="Назад" />
         <span className="ttl">{running ? 'Загрузка' : done ? 'Готово' : 'Ваши кадры'}</span>
-        <Link className="act" href="/e/7kd2qf9xm/">
-          Свадьба Ани
-        </Link>
+        {ev ? (
+          <Link className="act" href={`/e/${ev.id}/`}>
+            {ev.title}
+          </Link>
+        ) : (
+          <span className="act" />
+        )}
       </div>
 
       <div className="upl">
@@ -186,7 +195,7 @@ export default function Uploader() {
         {!chosen && (
           <div className="drop">
             <div className="ic">＋</div>
-            <div className="h">Добавьте кадры в вечер Ани</div>
+            <div className="h">{ev ? `Добавьте кадры в «${ev.title}»` : 'Добавьте кадры в вечер'}</div>
             <div className="d">
               Выберите фото и видео из галереи — видео до 2 минут, 1080p. Кадры увидят все,
               кто откроет ссылку.
@@ -311,8 +320,8 @@ export default function Uploader() {
 
         {done && (
           <div className="banner">
-            {items.length} {plural(items.length, 'файл', 'файла', 'файлов')} в вечере. Спасибо — Аня
-            увидит их сразу.
+            {items.length} {plural(items.length, 'файл', 'файла', 'файлов')} в вечере. Спасибо —
+            фотограф увидит их сразу.
           </div>
         )}
 

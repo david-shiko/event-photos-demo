@@ -171,6 +171,8 @@ export type MapEvent = {
   hidden?: boolean;
   /** свой адрес страницы: у созданного в демо вечера он /e/demo/?id=… */
   href?: string;
+  /** обложка вечера, если она не равна картинке пина */
+  cover?: string;
 };
 
 export const mapEvents: MapEvent[] = [
@@ -183,6 +185,7 @@ export const mapEvents: MapEvent[] = [
     sources: 24,
     by: 'Аня',
     img: asset('/img/vp2.jpg'),
+    cover: asset('/img/big.jpg'),
     lat: 55.7394,
     lng: 37.6078,
     featured: true,
@@ -674,7 +677,7 @@ export function eventFor(id: string): Ev {
     window: timePart,
     counts: { all: n, photographer, guests: n - photographer },
     sources: m.sources,
-    cover: m.id === '7kd2qf9xm' ? asset('/img/big.jpg') : m.img,
+    cover: m.cover ?? m.img,
     city: 'Москва',
     photos,
     periods: photos.length ? periodsOf(photos, from, to) : [],

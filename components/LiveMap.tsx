@@ -104,8 +104,13 @@ export default function LiveMap({
     Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
     Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 
-  /* Стопка перечисляет все вечера, пока подпись не начинает лезть на соседние пины.
-     Только тогда остаток уходит под «ещё N»: «ещё» — следствие нехватки места, а не счётчика. */
+  /* В стопке не больше пяти названий: остальное — «ещё N». Место тоже режет список,
+     но потолок в пять стоит всегда, чтобы подпись не превращалась в простыню. */
+  const STACK_NAMES = 5;
+  const stackList = (titles: string[], n: number) =>
+    titles.slice(0, n).map((t) => `<i>${mapName(t)}</i>`).join('') +
+    (titles.length > n ? `<i class="more">ещё ${titles.length - n}</i>` : '');
+
   const fitStack = (el: HTMLElement, others: DOMRect[]) => {
     const chip = el.querySelector<HTMLElement>('.nm');
     if (!chip) return;
@@ -116,11 +121,8 @@ export default function LiveMap({
       titles = [];
     }
     if (titles.length < 2) return;
-    for (let n = titles.length; n >= 1; n--) {
-      const rest = titles.length - n;
-      chip.innerHTML =
-        titles.slice(0, n).map((t) => `<i>${mapName(t)}</i>`).join('') +
-        (rest > 0 ? `<i class="more">ещё ${rest}</i>` : '');
+    for (let n = Math.min(titles.length, STACK_NAMES); n >= 1; n--) {
+      chip.innerHTML = stackList(titles, n);
       const r = chip.getBoundingClientRect();
       const hit = others.reduce((sum, o) => sum + area(r, o), 0);
       if (hit <= r.width * r.height * 0.18) return;
@@ -337,7 +339,7 @@ export default function LiveMap({
             el.dataset.titles = JSON.stringify(g.items.map((i) => i.title));
             el.innerHTML =
               `<b>${g.items.length}</b><span class="nm nm-b">` +
-              g.items.map((i) => `<i>${mapName(i.title)}</i>`).join('') +
+              stackList(g.items.map((i) => i.title), STACK_NAMES) +
               `</span>`;
             el.addEventListener('click', () => cluster.current(g.items));
           } else {

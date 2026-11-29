@@ -22,6 +22,8 @@
   font-size: 21px;
   line-height: 1;
   text-decoration: none;
+  cursor: pointer;
+  font-family: inherit;
 }
 .ghead .gttl { font-size: 15px; font-weight: 650; letter-spacing: -0.02em; }
 .ghead .gcnt { margin-left: auto; font-size: 10.5px; color: var(--mut); }
@@ -35,9 +37,47 @@
 }
 .glist::-webkit-scrollbar { width: 0; }
 
-.gsum { padding: 14px 0 10px; border-bottom: 1px solid var(--line); }
-.gsum b { display: block; font-size: 13.5px; font-weight: 650; letter-spacing: -0.015em; }
-.gsum span { display: block; margin-top: 3px; font-size: 10.5px; color: var(--mut); }
+.gtabs {
+  flex: none;
+  display: flex;
+  gap: 3px;
+  margin: 12px 12px 10px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.gtabs button {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--mut);
+  font: inherit;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 2px;
+  cursor: pointer;
+}
+.gtabs button i {
+  font-style: normal;
+  font-weight: 650;
+  color: #8d8a83;
+  font-variant-numeric: tabular-nums;
+}
+.gtabs button.on {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(20, 18, 14, 0.13);
+}
+.gtabs button.on i { color: #23684b; }
 
 .grow {
   display: flex;

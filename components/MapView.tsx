@@ -48,6 +48,19 @@ export default function MapView() {
 
   useEffect(() => setCreated(readCreated()), []);
 
+  /* вернулись из вечера, открытого строкой списка: список остаётся открытым —
+     «назад» возвращает на тот экран, откуда пришли, а не на голую карту */
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('ep:map-list') === '1') {
+        sessionStorage.removeItem('ep:map-list');
+        setList(true);
+      }
+    } catch {
+      /* приватный режим: карта откроется как обычно */
+    }
+  }, []);
+
   useEffect(() => {
     document.body.classList.toggle('map-list', list);
     return () => document.body.classList.remove('map-list');
@@ -238,7 +251,11 @@ export default function MapView() {
                   key={e.id}
                   className="mrow"
                   onClick={() => {
-                    setList(false);
+                    try {
+                      sessionStorage.setItem('ep:map-list', '1');
+                    } catch {
+                      /* приватный режим: назад откроет карту */
+                    }
                     router.push(e.href ?? `/e/${e.id}/`);
                   }}
                 >
