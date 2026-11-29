@@ -35,7 +35,7 @@ export default function TimeRail({
   const track = useRef<HTMLDivElement>(null);
   const drag = useRef<null | { kind: 'start' | 'end' | 'move'; id: number; x: number; a: number; b: number }>(null);
   /* долгое нажатие: таймер живёт здесь, чтобы pointerup его снимал */
-  const hold = useRef<null | { id: number; x: number; timer: number }>(null);
+  const hold = useRef<null | { id: number; x: number; t0: number; dir: 'left' | 'right' | null; timer: number }>(null);
 
   const dayCount = days[1] - days[0] + 1;
   const from = days[0] * DAY;
@@ -77,6 +77,8 @@ export default function TimeRail({
   };
 
   const drop = (e: React.PointerEvent) => {
+    /* таймер мог не успеть под нагрузкой: досчитываем удержание по часам */
+    if (hold.current && Date.now() - hold.current.t0 >= HOLD) fireHold();
     stopHold();
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
@@ -119,23 +121,28 @@ export default function TimeRail({
 
   useEffect(() => stopHold, []);
 
+  const fireHold = () => {
+    const h = hold.current;
+    if (!h) return;
+    hold.current = null;
+    window.clearTimeout(h.timer);
+    drag.current = null;
+    const side = h.dir ?? (h.x < (a + b) / 2 ? 'left' : 'right');
+    if (side === 'left') {
+      if (a > 0) onWin(Math.max(0, a - DAY), b);
+    } else if (b < ALL) {
+      onWin(a, Math.min(ALL, b + DAY));
+    }
+  };
+
   const holdDown = (e: React.PointerEvent, dir: 'left' | 'right' | null = null) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const x = e.clientX;
     const id = e.pointerId;
     stopHold();
     /* палец ушёл — это не удержание, а жест по ленте */
-    const timer = window.setTimeout(() => {
-      hold.current = null;
-      drag.current = null;
-      const side = dir ?? (x < (a + b) / 2 ? 'left' : 'right');
-      if (side === 'left') {
-        if (a > 0) onWin(Math.max(0, a - DAY), b);
-      } else if (b < ALL) {
-        onWin(a, Math.min(ALL, b + DAY));
-      }
-    }, HOLD);
-    hold.current = { id, x, timer };
+    const timer = window.setTimeout(fireHold, HOLD);
+    hold.current = { id, x, t0: Date.now(), dir, timer };
   };
 
   const holdMove = (e: React.PointerEvent) => {
