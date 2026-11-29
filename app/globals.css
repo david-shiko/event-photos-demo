@@ -274,7 +274,12 @@ button { font-family: inherit; }
 }
 .upl .list { flex: 1; overflow: hidden; padding: 14px 14px 0; }
 .upl .f { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--soft); }
-.upl .f .th { width: 34px; height: 34px; border-radius: 6px; background-size: cover; background-position: center; flex: none; }
+.upl .f .th {
+  width: 34px; height: 34px; padding: 0; overflow: hidden;
+  border-radius: 6px; background-size: cover; background-position: center; flex: none;
+}
+/* у видео кадра нет: тёмный квадрат с треугольником, размер и имя всё равно настоящие */
+.upl .f .th.v { background: #2a2622; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 11px; }
 .upl .f .nm { font-size: 12px; font-weight: 600; }
 .upl .f .st { font-size: 10.5px; color: var(--mut); margin-top: 1px; }
 .upl .f .st.ok { color: #2f8a52; }

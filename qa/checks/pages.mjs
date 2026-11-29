@@ -33,18 +33,36 @@ export default [
     },
   },
   {
-    name: 'загрузка: прогресс доходит до «готово»',
+    name: 'загрузка: файлы выбираются системным окном и грузятся',
     run: async (h) => {
       await h.go('/u');
       await h.waitFor(() => !!document.querySelector('.pick'), 15000, 'кнопка выбора файлов');
-      await h.click(h.page, '.pick');
-      await h.waitFor(() => !!document.querySelector('.pickline .go'), 8000, 'кнопка «Загрузить»');
+      /* системный выбор файлов: на телефоне это галерея, на компьютере — диалог */
+      await h.page.locator('input[type=file]').setInputFiles([
+        'public/img/p1.jpg',
+        'public/img/p3.jpg',
+      ]);
+      await h.waitFor(() => document.querySelectorAll('.upl .f').length === 2, 8000, 'список файлов');
+      const s = await h.page.evaluate(() => ({
+        names: [...document.querySelectorAll('.upl .f .nm')].map((e) => e.textContent.trim()),
+        blobs: [...document.querySelectorAll('.upl .f .th')].map((e) =>
+          getComputedStyle(e).backgroundImage.startsWith('url("blob:'),
+        ),
+        line: document.querySelector('.pickline')?.innerText ?? '',
+      }));
+      h.eq(s.names.join('|'), 'p1.jpg|p3.jpg', 'в списке не те имена файлов');
+      h.ok(s.blobs.length === 2 && s.blobs.every(Boolean), 'у выбранных файлов нет настоящих превью');
+      h.ok(/2 файла/.test(s.line), `в строке выбора «${s.line}»`);
       await h.click(h.page, '.pickline .go');
       await h.waitFor(
         () => /готово/.test(document.querySelector('.pickline')?.innerText ?? ''),
         30000,
         'загрузка завершилась',
       );
+      const done = await h.page.evaluate(() =>
+        [...document.querySelectorAll('.upl .f .st')].every((e) => /готово/.test(e.textContent ?? '')),
+      );
+      h.ok(done, 'не все выбранные файлы дошли до «готово»');
     },
   },
   {
@@ -59,10 +77,11 @@ export default [
       const got = await h.page.$$eval('.feed .th', (els) => els.length);
       h.eq(got, want, 'кадров в ленте против числа на чипсе');
       h.ok(want < all, `чипс не сузил ленту: было ${all}, стало ${got}`);
-      await h.click(h.page, '.hint2 .fake');
+      /* строки «весь вечер» больше нет: фильтр снимается повторным тапом по чипсу */
+      await h.click(h.page, '.chip2', 0);
       await h.sleep(500);
       const back = await h.page.$$eval('.feed .th', (els) => els.length);
-      h.eq(back, all, 'лента после «сбросить фильтр»');
+      h.eq(back, all, 'лента после снятия фильтра');
     },
   },
   {
@@ -112,14 +131,23 @@ export default [
     },
   },
   {
-    name: 'загрузка: способ переключается',
+    name: 'загрузка: один источник вместо «телефон / компьютер»',
     run: async (h) => {
       await h.go('/u/');
-      await h.waitFor(() => document.querySelectorAll('.upl .who button').length > 0, 15000, 'переключатель способа');
-      await h.click(h.page, '.upl .who button', 1);
-      await h.sleep(300);
-      const on = await h.page.$$eval('.upl .who button', (els) => els.findIndex((e) => e.classList.contains('on')));
-      h.eq(on, 1, 'активный способ загрузки');
+      await h.waitFor(() => !!document.querySelector('.pick'), 15000, 'кнопка выбора файлов');
+      const s = await h.page.evaluate(() => {
+        const inp = document.querySelector('input[type=file]');
+        return {
+          who: !!document.querySelector('.upl .who'),
+          accept: inp?.getAttribute('accept') ?? '',
+          multiple: !!inp?.multiple,
+          picks: document.querySelectorAll('.upl .pick').length,
+        };
+      });
+      h.ok(!s.who, 'на экране остался выбор «телефон / компьютер»');
+      h.eq(s.accept, 'image/*,video/*', 'выбор принимает не фото и видео');
+      h.eq(s.multiple, true, 'нельзя выбрать пачку файлов');
+      h.eq(s.picks, 1, 'кнопка выбора не одна');
     },
   },
 ];

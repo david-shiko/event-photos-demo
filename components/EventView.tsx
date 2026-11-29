@@ -201,18 +201,14 @@ export default function EventView({ id }: { id: string }) {
             </button>
           ))}
         </div>
-        <div className="hint2">
-          <span>весь вечер {event.window}</span>
-          {period ? (
-            <button className="fake" onClick={() => setPeriod(null)}>
-              сбросить фильтр
-            </button>
-          ) : wasThere ? (
+        {/* строки «весь вечер 19:00–02:00» больше нет: время живёт в подписи случая */}
+        {wasThere && (
+          <div className="hint2">
             <button className="find" onClick={() => setFind(true)}>
               Найти себя · вы были в {wasThere}
             </button>
-          ) : null}
-        </div>
+          </div>
+        )}
       </div>
 
       <div

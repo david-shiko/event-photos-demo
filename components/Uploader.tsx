@@ -3,38 +3,54 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import Shell from './Shell';
-import { asset } from '@/lib/data';
+import { plural } from '@/lib/data';
 import { markUploaded } from '@/lib/client';
 
-type Item = { id: number; name: string; size: string; img: string; video?: boolean };
+/* Один источник: системный выбор файлов. На телефоне он открывает галерею,
+   на компьютере — обычный диалог; отдельного «с телефона / с компьютера» нет. */
+type Item = {
+  id: string;
+  name: string;
+  size: string;
+  bytes: number;
+  url?: string;
+  video: boolean;
+};
 
-const FILES: Item[] = [
-  { id: 1, name: 'IMG_4821.HEIC', size: '4,2 МБ', img: asset('/img/p3.jpg') },
-  { id: 2, name: 'IMG_4822.HEIC', size: '3,8 МБ', img: asset('/img/p5.jpg') },
-  { id: 3, name: 'IMG_4825.JPG', size: '5,1 МБ', img: asset('/img/vl1.jpg') },
-  { id: 4, name: 'VID_5512.MOV', size: '62 МБ', img: asset('/img/vp2.jpg'), video: true },
-  { id: 5, name: 'IMG_4829.HEIC', size: '4,4 МБ', img: asset('/img/p7.jpg') },
-  { id: 6, name: 'IMG_4831.HEIC', size: '6,2 МБ', img: asset('/img/vl5.jpg') },
-];
+const MB = 1024 * 1024;
+const fmtSize = (n: number) =>
+  n < MB ? `${Math.max(1, Math.round(n / 1024))} КБ` : `${(n / MB).toFixed(1).replace('.', ',')} МБ`;
+const isVideo = (f: File) => f.type.startsWith('video/') || /\.(mov|mp4|m4v|webm|avi)$/i.test(f.name);
 
 export default function Uploader() {
+  const [items, setItems] = useState<Item[]>([]);
   const [chosen, setChosen] = useState(false);
-  const [from, setFrom] = useState<'phone' | 'pc'>('phone');
-  const [progress, setProgress] = useState<Record<number, number>>({});
+  const [progress, setProgress] = useState<Record<string, number>>({});
   const [running, setRunning] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const urls = useRef<string[]>([]);
 
-  const done = FILES.every((f) => (progress[f.id] ?? 0) >= 100);
+  const done = items.length > 0 && items.every((f) => (progress[f.id] ?? 0) >= 100);
+  const bytes = items.reduce((s, f) => s + f.bytes, 0);
+
+  useEffect(
+    () => () => {
+      urls.current.forEach((u) => URL.revokeObjectURL(u));
+      urls.current = [];
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!running) return;
     timer.current = setInterval(() => {
       setProgress((prev) => {
         const next = { ...prev };
-        FILES.forEach((f) => {
+        items.forEach((f) => {
           const cur = next[f.id] ?? 0;
           if (cur >= 100) return;
-          const step = f.video ? 3.5 : 6 + ((f.id * 7) % 6);
+          const step = f.video ? 3.5 : 6 + ((f.id.length * 7) % 6);
           next[f.id] = Math.min(100, cur + step);
         });
         return next;
@@ -43,13 +59,37 @@ export default function Uploader() {
     return () => {
       if (timer.current) clearInterval(timer.current);
     };
-  }, [running]);
+  }, [running, items]);
 
   useEffect(() => {
     if (done && running) setRunning(false);
     /* гость залил кадр — теперь мы знаем время съёмки и можем показать «найти себя» */
     if (done) markUploaded('7kd2qf9xm', '21:40');
   }, [done, running]);
+
+  const take = (list: FileList | null) => {
+    const files = [...(list ?? [])].slice(0, 20);
+    if (!files.length) return;
+    urls.current.forEach((u) => URL.revokeObjectURL(u));
+    urls.current = [];
+    const next = files.map((f, i) => {
+      const video = isVideo(f);
+      const url = video ? undefined : URL.createObjectURL(f);
+      if (url) urls.current.push(url);
+      return {
+        id: `${i}-${f.name}-${f.lastModified}`,
+        name: f.name,
+        size: fmtSize(f.size),
+        bytes: f.size,
+        url,
+        video,
+      };
+    });
+    setItems(next);
+    setProgress({});
+    setRunning(false);
+    setChosen(true);
+  };
 
   return (
     <Shell
@@ -74,17 +114,18 @@ export default function Uploader() {
       </div>
 
       <div className="upl">
-        <div className="who">
-          <button className={from === 'phone' ? 'on' : ''} onClick={() => setFrom('phone')}>
-            Телефон
-          </button>
-          <button className={from === 'pc' ? 'on' : ''} onClick={() => setFrom('pc')}>
-            Компьютер
-          </button>
-          <span className="off" title="Появится позже">
-            Облако
-          </span>
-        </div>
+        {/* один источник: системный выбор файлов, он же галерея на телефоне */}
+        <input
+          ref={input}
+          type="file"
+          accept="image/*,video/*"
+          multiple
+          hidden
+          onChange={(e) => {
+            take(e.target.files);
+            e.target.value = '';
+          }}
+        />
 
         {!chosen && (
           <div className="drop">
@@ -93,7 +134,7 @@ export default function Uploader() {
             <div className="d">
               Выберите фото и видео из галереи. Кадры увидят все, кто откроет ссылку.
             </div>
-            <button className="pick" onClick={() => setChosen(true)}>
+            <button className="pick" onClick={() => input.current?.click()}>
               Выбрать файлы
             </button>
           </div>
@@ -128,8 +169,10 @@ export default function Uploader() {
         {chosen && (
           <div className="drop" style={{ padding: '16px' }}>
             <div className="pickline">
-              <span className="n">6 файлов</span>
-              <span className="sz">· 86 МБ</span>
+              <span className="n">
+                {items.length} {plural(items.length, 'файл', 'файла', 'файлов')}
+              </span>
+              <span className="sz">· {fmtSize(bytes)}</span>
               {!running && !done && (
                 <button
                   className="go"
@@ -148,11 +191,17 @@ export default function Uploader() {
 
         {chosen && (
           <div className="list">
-            {FILES.map((f) => {
+            {items.map((f) => {
               const pc = progress[f.id] ?? 0;
               return (
                 <div className="f" key={f.id}>
-                  <div className="th" style={{ backgroundImage: `url(${f.img})` }} />
+                  <div
+                    className={`th${f.video ? ' v' : ''}`}
+                    style={f.url ? { backgroundImage: `url(${f.url})` } : undefined}
+                    aria-hidden="true"
+                  >
+                    {f.video && <span className="ply">▶</span>}
+                  </div>
                   <div>
                     <div className="nm">
                       {f.name} {f.video && <span style={{ color: 'var(--mut)', fontWeight: 500 }}>· видео</span>}
@@ -184,7 +233,10 @@ export default function Uploader() {
         )}
 
         {done && (
-          <div className="banner">6 файлов в вечере. Спасибо — Аня увидит их сразу.</div>
+          <div className="banner">
+            {items.length} {plural(items.length, 'файл', 'файла', 'файлов')} в вечере. Спасибо — Аня
+            увидит их сразу.
+          </div>
         )}
 
         <div className="ufoot">
@@ -192,7 +244,9 @@ export default function Uploader() {
             {done ? 'Открыть вечер' : 'Вернуться в вечер'}
           </Link>
           <div className="sum">
-            {done ? '6 из 6 готово' : 'видео до 2 минут, 1080p'}
+            {done
+              ? `${items.length} из ${items.length} готово`
+              : 'видео до 2 минут, 1080p'}
           </div>
         </div>
       </div>

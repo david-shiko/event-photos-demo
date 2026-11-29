@@ -135,7 +135,9 @@ export default [
 
       await h.go('/u/');
       await h.waitFor(() => !!document.querySelector('.drop .pick'), 15000, 'экран загрузки');
-      await h.click(h.page, '.drop .pick');
+      /* настоящий выбор файла: системное окно, а не подставные имена */
+      await h.page.locator('input[type=file]').setInputFiles(['public/img/p1.jpg']);
+      await h.waitFor(() => !!document.querySelector('.pickline .go'), 8000, 'кнопка «Загрузить»');
       await h.click(h.page, '.pickline .go');
       await h.waitFor(() => /Спасибо/.test(document.body.innerText), 30000, 'загрузка гостя');
 
