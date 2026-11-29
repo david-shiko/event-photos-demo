@@ -226,7 +226,7 @@ export default [
     },
   },
   {
-    name: 'лента: на двух сутках третьи не приезжают',
+    name: 'лента: удержание края добавляет сутки без потолка',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
@@ -235,12 +235,13 @@ export default [
       await h.hold(right.x, right.y, 700);
       const two = await state(h.page);
       h.eq(two.span, 28 * 60, 'после удержания окно не стало двухдневным');
+      /* потолка 48 часов больше нет: второе удержание честно приносит третьи сутки */
       const knob = await knobPoint(h.page, 'r');
       h.ok(!!knob, 'нет правого кружка на двух сутках');
       await h.hold(knob.x, knob.y, 700);
       const three = await state(h.page);
-      h.eq(three.dayB, two.dayB, 'потолок в 48 часов не сработал: приехали третьи сутки');
-      h.eq(three.span, two.span, 'окно выросло за 48 часов');
+      h.eq(three.dayB, two.dayB + 1, 'второе удержание не добавило третьи сутки');
+      h.eq(three.span, two.span + 1440, 'окно выросло не на сутки');
     },
   },
   {
@@ -306,10 +307,9 @@ export default [
       const first = await h.page.evaluate(() => document.querySelector('.mlist .mrow .tt b')?.textContent ?? '');
       h.ok(!!first, 'в списке нет строк');
       await h.click(h.page, '.mlist .mrow');
-      await h.sleep(900);
-      const s = await state(h.page);
-      h.ok(!s.listOpen, 'список остался открытым после выбора строки');
-      h.eq(s.card, first, 'карточка открылась не на этой строке');
+      await h.waitFor(() => !!document.querySelector('.eh1'), 8000, 'страница вечера');
+      h.eq(await h.page.$eval('.eh1', (el) => el.textContent), first, 'открылся не тот вечер');
+      h.ok(!(await h.page.$('.mlist')), 'список остался открытым после выбора строки');
     },
   },
   {
@@ -327,7 +327,7 @@ export default [
     },
   },
   {
-    name: 'дни: протяжка берёт не больше двух суток',
+    name: 'дни: протяжка через неделю берёт все семь суток',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
@@ -340,13 +340,13 @@ export default [
       await h.page.mouse.up();
       await h.sleep(900);
       const on = await h.page.$$eval('.days button.on b', (els) => els.map((e) => e.textContent).join(' '));
-      h.eq(on, '10 11', 'протяжка через всю неделю взяла больше двух суток');
+      h.eq(on, '10 11 12 13 14 15 16', 'протяжка через всю неделю взяла не все дни');
       const s = await state(h.page);
       h.eq(s.from, 0, 'начало окна');
-      h.eq(s.to, 2 * 1440, 'конец окна: ждали 48 часов, а не 168');
-      h.eq(s.slots, 48, 'на двух сутках часовых делений');
-      h.eq(s.step, 360, 'на двух сутках шаг подписей');
-      h.ok(s.sumS.includes('2 суток'), `в строке выбора «${s.sumS}»`);
+      h.eq(s.to, 7 * 1440, 'конец окна: ждали всю неделю');
+      h.eq(s.slots, 0, 'на неделе часовых делений нет');
+      h.eq(s.step, 1440, 'на неделе шаг подписей — сутки');
+      h.ok(s.sumS.includes('7 суток'), `в строке выбора «${s.sumS}»`);
     },
   },
   {
@@ -393,7 +393,7 @@ export default [
       await cdp.detach();
       await h.sleep(900);
       const on = await h.page.$$eval('.days button.on b', (els) => els.map((e) => e.textContent).join(' '));
-      h.eq(on, '13 14', 'палец по дням взял больше двух суток');
+      h.eq(on, '13 14 15', 'палец по дням взял не весь промежуток');
     },
   },
   {
@@ -506,7 +506,7 @@ export default [
       h.eq(s.from, 3 * 1440, 'начало промежутка');
       h.eq(s.to, 5 * 1440, 'конец промежутка');
       h.ok(s.sumB.includes('13–14 июля'), `в строке выбора «${s.sumB}», ждали 13–14 июля`);
-      h.ok(s.sumS.startsWith('весь день'), `в строке выбора «${s.sumS}»`);
+      h.ok(s.sumS.startsWith('весь срок'), `в строке выбора «${s.sumS}»`);
     },
   },
   {
@@ -802,6 +802,46 @@ export default [
       await h.sleep(700);
       const s = await state(h.page);
       h.eq(s.card, pin.name, 'вечер, открытый кликом по пину');
+    },
+  },
+  {
+    name: 'список: у каждого вечера аватар',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => !!document.querySelector('.mslist'), 15000, 'кнопка списка');
+      await h.click(h.page, '.mslist');
+      await h.sleep(400);
+      const s = await h.page.evaluate(() => {
+        const rows = [...document.querySelectorAll('.mlist .mrow')];
+        const avs = rows.map((r) => r.querySelector('.mav'));
+        return {
+          rows: rows.length,
+          pics: avs.filter((a) => a && /url\(/.test(a.getAttribute('style') ?? '')).length,
+        };
+      });
+      h.ok(s.rows > 0, 'в списке нет строк');
+      h.eq(s.pics, s.rows, 'не у всех строк есть аватар вечера');
+    },
+  },
+  {
+    name: 'лента: стык суток отмечен чертой',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
+      await h.click(h.page, '.days button', 2);
+      await h.sleep(700);
+      await h.click(h.page, '.days button', 3);
+      await h.sleep(700);
+      const s = await h.page.evaluate(() => {
+        const rail = document.querySelector('.rtrack')?.getBoundingClientRect();
+        const cut = document.querySelector('.rcut')?.getBoundingClientRect();
+        return {
+          cuts: document.querySelectorAll('.rcut').length,
+          mid: rail && cut ? Math.abs(cut.x + cut.width / 2 - (rail.x + rail.width / 2)) : 999,
+        };
+      });
+      h.eq(s.cuts, 1, 'на двух сутках не одна граница');
+      h.ok(s.mid < 3, `граница суток не по середине ленты: ${s.mid} px`);
     },
   },
 ];

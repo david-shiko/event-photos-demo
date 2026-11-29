@@ -90,7 +90,7 @@ export default [
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
       await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 15000, 'моменты');
-      await h.click(h.page, '.allbtn');
+      await h.click(h.page, '.erow');
       await h.waitFor(() => document.querySelectorAll('.feed .th').length > 3, 8000, 'сетка кадров');
       const at = async (i) => {
         const b = await h.boxOf(h.page, '.feed .th', i);
@@ -160,8 +160,8 @@ export default [
 
       await h.click(h.page, '.grb');
       await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 5000, 'назад к моментам');
-      await h.click(h.page, '.allbtn');
-      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 8000, 'все кадры');
+      await h.click(h.page, '.erow');
+      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 8000, 'сетка момента');
       await h.click(h.page, '.feed .th', 0);
       await h.waitFor(() => !!document.querySelector('.lb'), 6000, 'лайтбокс');
       await h.page.keyboard.press('Escape');
@@ -294,7 +294,7 @@ export default [
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
       await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 15000, 'моменты');
-      await h.click(h.page, '.allbtn');
+      await h.click(h.page, '.erow');
       await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 8000, 'сетка');
       await h.click(h.page, '.feed .th', 0);
       await h.waitFor(() => !!document.querySelector('.lb'), 6000, 'лайтбокс');
@@ -343,7 +343,7 @@ export default [
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
       await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 15000, 'моменты');
-      await h.click(h.page, '.allbtn');
+      await h.click(h.page, '.erow');
       await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 8000, 'сетка');
       const s = await h.page.evaluate(() => {
         const all = [...document.querySelectorAll('.th')];

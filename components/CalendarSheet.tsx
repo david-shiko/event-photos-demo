@@ -44,9 +44,8 @@ export default function CalendarSheet({ a, b, count, onApply, onClose }: Props) 
 
   /* дни меняются только вместе: окно всегда подряд, без дыр */
   const putDays = (x: number, y: number) => {
-    const lo = Math.min(x, y);
-    /* окно не длиннее 48 часов: дальше второго дня не тянем */
-    const hi = Math.min(Math.max(x, y), lo + 1);
+    const lo = Math.max(FIRST, Math.min(x, y));
+    const hi = Math.min(LAST, Math.max(x, y));
     setDayA(lo);
     setDayB(hi);
     const g = lo === hi ? 180 : 360;

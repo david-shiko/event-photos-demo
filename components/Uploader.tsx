@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import Shell from './Shell';
 import { plural } from '@/lib/data';
 import { markUploaded } from '@/lib/client';
-import { saveUpload } from '@/lib/uploads';
+import { removeUpload, saveUpload } from '@/lib/uploads';
 
 /* Один источник: системный выбор файлов. На телефоне он открывает галерею,
    на компьютере — обычный диалог; отдельного «с телефона / с компьютера» нет. */
@@ -24,17 +24,27 @@ const fmtSize = (n: number) =>
   n < MB ? `${Math.max(1, Math.round(n / 1024))} КБ` : `${(n / MB).toFixed(1).replace('.', ',')} МБ`;
 const isVideo = (f: File) => f.type.startsWith('video/') || /\.(mov|mp4|m4v|webm|avi)$/i.test(f.name);
 
+type St = 'wait' | 'run' | 'done' | 'off' | 'err';
+
+const EVENT = '7kd2qf9xm';
+
 export default function Uploader() {
   const [items, setItems] = useState<Item[]>([]);
   const [chosen, setChosen] = useState(false);
   const [progress, setProgress] = useState<Record<string, number>>({});
+  const [state, setState] = useState<Record<string, St>>({});
   const [running, setRunning] = useState(false);
   const [err, setErr] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const urls = useRef<string[]>([]);
+  /* отменённые файлы: очередь их пропускает, а уже записанный в базу — удаляет */
+  const off = useRef<Set<string>>(new Set());
+  /* номер прогона: старая очередь не должна двигать новую */
+  const token = useRef(0);
 
-  const done = items.length > 0 && items.every((f) => (progress[f.id] ?? 0) >= 100);
+  const done = items.length > 0 && items.every((f) => state[f.id] === 'done');
   const bytes = items.reduce((s, f) => s + f.bytes, 0);
+  const left = items.filter((f) => state[f.id] !== 'done').length;
 
   useEffect(
     () => () => {
@@ -45,10 +55,9 @@ export default function Uploader() {
   );
 
   useEffect(() => {
-    if (done && running) setRunning(false);
     /* гость залил кадр — теперь мы знаем время съёмки и можем показать «найти себя» */
-    if (done) markUploaded('7kd2qf9xm', '21:40');
-  }, [done, running]);
+    if (done) markUploaded(EVENT, '21:40');
+  }, [done]);
 
   const take = (list: FileList | null) => {
     const files = [...(list ?? [])].slice(0, 20);
@@ -69,8 +78,10 @@ export default function Uploader() {
         file: f,
       };
     });
+    off.current.clear();
     setItems(next);
     setProgress({});
+    setState(Object.fromEntries(next.map((f) => [f.id, 'wait' as St])));
     setRunning(false);
     setErr('');
     setChosen(true);
@@ -78,25 +89,62 @@ export default function Uploader() {
 
   /* Настоящая заливка: файл кладётся в IndexedDB и остаётся там после перезагрузки.
      Полоса показывает реальный шаг по файлам, а не таймер. */
-  const start = async () => {
+  const start = async (only?: string[]) => {
+    if (!items.length) return;
+    if (!only) off.current.clear();
+    const my = ++token.current;
     setErr('');
     setRunning(true);
-    setProgress({});
-    for (const f of items) {
-      setProgress((p) => ({ ...p, [f.id]: 8 }));
-      try {
-        await saveUpload('7kd2qf9xm', f.file);
-        setProgress((p) => ({ ...p, [f.id]: 100 }));
-      } catch {
-        setProgress((p) => ({ ...p, [f.id]: 0 }));
-        setErr('Не хватило места в браузере. Уберите пару файлов и попробуйте снова.');
-        setRunning(false);
-        return;
+    const queue = items.filter((f) => (only ? only.includes(f.id) : state[f.id] !== 'done'));
+    for (const f of queue) {
+      if (my !== token.current) return;
+      if (off.current.has(f.id)) {
+        setState((s) => ({ ...s, [f.id]: 'off' }));
+        continue;
       }
-      await new Promise((r) => setTimeout(r, 80));
+      setState((s) => ({ ...s, [f.id]: 'run' }));
+      setProgress((p) => ({ ...p, [f.id]: 8 }));
+      let key = '';
+      try {
+        key = await saveUpload(EVENT, f.file);
+      } catch {
+        setState((s) => ({ ...s, [f.id]: 'err' }));
+        setErr('Не хватило места в браузере. Уберите пару файлов и попробуйте снова.');
+        continue;
+      }
+      if (off.current.has(f.id)) {
+        /* отменили, пока файл писался: убираем запись, иначе «отмена» — обман */
+        off.current.delete(f.id);
+        await removeUpload(key).catch(() => {});
+        setProgress((p) => ({ ...p, [f.id]: 0 }));
+        setState((s) => ({ ...s, [f.id]: 'off' }));
+        continue;
+      }
+      setProgress((p) => ({ ...p, [f.id]: 100 }));
+      setState((s) => ({ ...s, [f.id]: 'done' }));
+      await new Promise((r) => setTimeout(r, 120));
     }
-    markUploaded('7kd2qf9xm', '21:40');
-    setRunning(false);
+    if (my === token.current) setRunning(false);
+  };
+
+  const cancelOne = (id: string) => {
+    off.current.add(id);
+    setProgress((p) => ({ ...p, [id]: 0 }));
+    setState((s) => ({ ...s, [id]: s[id] === 'done' ? 'done' : 'off' }));
+  };
+
+  const cancelAll = () => {
+    items.forEach((f) => {
+      if (state[f.id] !== 'done') off.current.add(f.id);
+    });
+    setState((s) => Object.fromEntries(items.map((f) => [f.id, s[f.id] === 'done' ? 'done' : 'off'])) as Record<string, St>);
+    setProgress((p) => Object.fromEntries(items.map((f) => [f.id, p[f.id] >= 100 ? 100 : 0])) as Record<string, number>);
+  };
+
+  const retry = (id: string) => {
+    off.current.delete(id);
+    setState((s) => ({ ...s, [id]: 'wait' }));
+    start([id]);
   };
 
   return (
@@ -183,8 +231,13 @@ export default function Uploader() {
               </span>
               <span className="sz">· {fmtSize(bytes)}</span>
               {!running && !done && (
-                <button className="go" onClick={start}>
+                <button className="go" onClick={() => start()}>
                   Загрузить
+                </button>
+              )}
+              {running && (
+                <button className="go ghost" onClick={cancelAll}>
+                  Отменить всё
                 </button>
               )}
               {done && <span className="go" style={{ background: '#eef4ea', color: '#2f7a4c' }}>готово</span>}
@@ -197,6 +250,7 @@ export default function Uploader() {
           <div className="list">
             {items.map((f) => {
               const pc = progress[f.id] ?? 0;
+              const st = state[f.id] ?? 'wait';
               return (
                 <div className="f" key={f.id}>
                   <div
@@ -206,22 +260,39 @@ export default function Uploader() {
                   >
                     {f.video && <span className="ply">▶</span>}
                   </div>
-                  <div>
+                  <div className="fi">
                     <div className="nm">
                       {f.name} {f.video && <span style={{ color: 'var(--mut)', fontWeight: 500 }}>· видео</span>}
                     </div>
-                    <div className={`st ${pc >= 100 ? 'ok' : ''}`}>
-                      {pc >= 100 ? 'готово' : pc > 0 ? `${Math.round(pc)} %` : 'ждёт'}
+                    <div className={`st ${st === 'done' ? 'ok' : ''}`}>
+                      {st === 'done'
+                        ? 'готово'
+                        : st === 'off'
+                          ? 'отменено'
+                          : st === 'err'
+                            ? 'не вышло'
+                            : pc > 0
+                              ? `${Math.round(pc)} %`
+                              : 'ждёт'}
                       {' · '}
                       {f.size}
                     </div>
                   </div>
-                  {pc < 100 ? (
+                  {st === 'done' ? (
+                    <span className="pc">✓</span>
+                  ) : st === 'off' || st === 'err' ? (
+                    <button className="rowact" onClick={() => retry(f.id)} disabled={running}>
+                      Повторить
+                    </button>
+                  ) : (
                     <div className="bar2">
                       <i style={{ width: `${pc}%` }} />
                     </div>
-                  ) : (
-                    <span className="pc">✓</span>
+                  )}
+                  {running && st !== 'done' && st !== 'off' && st !== 'err' && (
+                    <button className="rowact x" onClick={() => cancelOne(f.id)} aria-label="Отменить файл">
+                      ×
+                    </button>
                   )}
                 </div>
               );

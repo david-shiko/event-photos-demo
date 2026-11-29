@@ -40,7 +40,7 @@ const PIN = (zoom: number) =>
 const BUSY = 'a, button, .maplibregl-ctrl, .maplibregl-marker';
 /* название под пином режем по символам: длинный заголовок расползается по карте */
 const MAP_NAME = 40;
-/* Подпись стопки — одно название и «ещё N». Двадцать строк накрывали пол-карты,
+/* Подпись стопки перечисляет вечера; если места мало, остаток уходит под «ещё N»,
    а полный список открывает тап по стопке. */
 const mapName = (s: string) => (s.length > MAP_NAME ? `${s.slice(0, MAP_NAME - 1).trimEnd()}…` : s);
 
@@ -104,57 +104,73 @@ export default function LiveMap({
     Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
     Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 
+  /* Стопка перечисляет все вечера, пока подпись не начинает лезть на соседние пины.
+     Только тогда остаток уходит под «ещё N»: «ещё» — следствие нехватки места, а не счётчика. */
+  const fitStack = (el: HTMLElement, others: DOMRect[]) => {
+    const chip = el.querySelector<HTMLElement>('.nm');
+    if (!chip) return;
+    let titles: string[] = [];
+    try {
+      titles = JSON.parse(el.dataset.titles ?? '[]') as string[];
+    } catch {
+      titles = [];
+    }
+    if (titles.length < 2) return;
+    for (let n = titles.length; n >= 1; n--) {
+      const rest = titles.length - n;
+      chip.innerHTML =
+        titles.slice(0, n).map((t) => `<i>${mapName(t)}</i>`).join('') +
+        (rest > 0 ? `<i class="more">ещё ${rest}</i>` : '');
+      const r = chip.getBoundingClientRect();
+      const hit = others.reduce((sum, o) => sum + area(r, o), 0);
+      if (hit <= r.width * r.height * 0.18) return;
+    }
+  };
+
   const placeNames = () => {
     const marks = [...pins.current.values()].map((mk) => mk.getElement());
     if (!marks.length) return;
-    const view = box.current?.getBoundingClientRect();
     const sel = activeRef.current;
     const circles = new Map(marks.map((el) => [el, el.getBoundingClientRect()]));
     const isStack = (el: HTMLElement) => el.classList.contains('lstack');
-    /* стопки идут первыми: в них смысл группы, одиночные подписи встают по остатку места */
-    marks.sort((a, b) => Number(isStack(b)) - Number(isStack(a)));
+    /* порядок фиксирован экранной геометрией: один и тот же набор пинов даёт те же
+       стороны и после панорамы, и после смены фокуса — подписи не перескакивают */
+    marks.sort((a, b) => {
+      if (isStack(a) !== isStack(b)) return isStack(a) ? -1 : 1;
+      const ra = circles.get(a)!;
+      const rb = circles.get(b)!;
+      return ra.top - rb.top || ra.left - rb.left;
+    });
     const taken: DOMRect[] = [];
-    /* открытая карточка — тоже занятое место: подпись поверх неё съедала тап по ссылке */
-    const cardRect = cardHost?.getBoundingClientRect();
-    if (cardRect && cardRect.width > 0) taken.push(cardRect);
 
     for (const el of marks) {
       const chip = el.querySelector<HTMLElement>('.nm');
       if (!chip) continue;
-      /* открытая карточка называет вечер сама: подпись под пином уступает ей место */
+      const others = [...circles.entries()].filter(([o]) => o !== el).map(([, r]) => r);
+      /* открытая карточка называет вечер сама: её подпись под пином не нужна */
       if (!isStack(el) && sel && el.dataset.ids?.split('+').includes(sel)) {
         chip.classList.add('nm-off');
         continue;
       }
-      /* пин уехал за экран — подпись без него висит в воздухе и врёт */
-      const own = circles.get(el);
-      if (view && own) {
-        const cx = own.left + own.width / 2;
-        const cy = own.top + own.height / 2;
-        if (cx < view.left || cx > view.right || cy < view.top || cy > view.bottom) {
-          chip.classList.add('nm-off');
-          continue;
-        }
+      if (isStack(el) && !el.dataset.fit) {
+        el.dataset.fit = '1';
+        fitStack(el, others);
       }
-      const others = [...circles.entries()].filter(([o]) => o !== el).map(([, r]) => r);
-      let best: { side: string; score: number; rect: DOMRect; cut: boolean; overPin: number } | null = null;
+      let best: { side: string; score: number; rect: DOMRect; overPin: number; overLabel: number } | null = null;
       for (const side of SIDES) {
         chip.className = `nm ${side}`;
         const r = chip.getBoundingClientRect();
-        const cut = !!view && (r.left < view.left + 2 || r.right > view.right - 2 || r.top < view.top + 2 || r.bottom > view.bottom - 2);
         /* накрыть чужой пин хуже, чем другую подпись: пины важнее */
         const overPin = others.reduce((n, o) => n + area(r, o), 0) * 3;
         const overLabel = taken.reduce((n, t) => n + area(r, t), 0);
-        /* порядок сторон — это и есть приоритет: вниз, вверх, вправо, влево.
-           Вес заметный: сторона из списка важнее мелкого наложения подписи. */
-        const score = overPin + overLabel + (cut ? 1e6 : 0) + SIDES.indexOf(side) * 120;
-        if (!best || score < best.score) best = { side, score, rect: r, cut, overPin };
+        /* порядок сторон — это и есть приоритет: вниз, вверх, вправо, влево */
+        const score = overPin + overLabel + SIDES.indexOf(side) * 120;
+        if (!best || score < best.score) best = { side, score, rect: r, overPin, overLabel };
       }
       chip.className = `nm ${best!.side}`;
-      /* подпись убираем только когда её нет куда поставить: все стороны режут край
-         или половина плашки лежит под чужим пином */
       const size = best!.rect.width * best!.rect.height;
-      if (best!.cut || best!.overPin > size * 1.05 || best!.score - best!.overPin > size * 0.6) {
+      /* подпись, которую почти целиком закрыли пин или соседняя подпись, не читается */
+      if (best!.overPin > size * 0.55 || best!.overLabel > size * 0.85) {
         chip.classList.add('nm-off');
       } else {
         taken.push(best!.rect);
@@ -317,10 +333,11 @@ export default function LiveMap({
           el.className = stack ? 'lstack' : `lpin ${lead.soon ? 'soon' : ''} ${lead.locked ? 'lock' : ''}`;
           if (stack) {
             el.dataset.venue = lead.venue;
-            const rest = g.items.length - 1;
+            /* полный список вечеров: подпись режет себя сама, если места мало */
+            el.dataset.titles = JSON.stringify(g.items.map((i) => i.title));
             el.innerHTML =
-              `<b>${g.items.length}</b><span class="nm nm-b"><i>${mapName(lead.title)}</i>` +
-              (rest > 0 ? `<i class="more">ещё ${rest}</i>` : '') +
+              `<b>${g.items.length}</b><span class="nm nm-b">` +
+              g.items.map((i) => `<i>${mapName(i.title)}</i>`).join('') +
               `</span>`;
             el.addEventListener('click', () => cluster.current(g.items));
           } else {

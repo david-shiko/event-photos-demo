@@ -99,7 +99,8 @@ export default function MapView() {
   const dayB = Math.max(0, Math.min(6, Math.floor((win[1] - 1) / 1440)));
   const whole = win[0] % 1440 === 0 && win[1] % 1440 === 0;
   const endTime = win[1] % 1440 === 0 ? '24:00' : clockOf(win[1]).time;
-  const timeText = whole ? 'весь день' : `${clockOf(win[0]).time}–${endTime}`;
+  /* «весь день» — это одни сутки; несколько — «весь срок», иначе фраза врёт */
+  const timeText = whole ? (dayA === dayB ? 'весь день' : 'весь срок') : `${clockOf(win[0]).time}–${endTime}`;
   /* длина окна словами: без неё видно начало и конец, но не видно, сколько выбрал */
   const mins = win[1] - win[0];
   const dayPart = Math.floor(mins / DAY);
@@ -146,6 +147,31 @@ export default function MapView() {
 
   /* адрес точки: ближайший ориентир, иначе просто город — координаты рядом */
   const place = blank ? placeOf(blank) : null;
+
+  /* Дни — диапазон: первый тап ставит день целиком, второй закрывает второй конец.
+     Тап по единственному полному дню снимает выбор: остаётся вся неделя.
+     Тап при готовом диапазоне начинает новый — дыры в середине не поддерживаем. */
+  const pickDay = (i: number) => {
+    const wholeDay = win[0] === i * DAY && win[1] === (i + 1) * DAY;
+    /* окно с улицы (19:40–23:40) — ещё не выбранный день: первый тап берёт день целиком,
+       а не тянет диапазон от случайной даты «сейчас» */
+    const aligned = win[0] % DAY === 0 && win[1] % DAY === 0;
+    if (!aligned) {
+      setWin([i * DAY, (i + 1) * DAY]);
+      return;
+    }
+    if (dayA === dayB && dayA === i) {
+      setWin(wholeDay ? [0, END] : [i * DAY, (i + 1) * DAY]);
+      return;
+    }
+    if (dayA === dayB) {
+      const a = Math.min(i, dayA);
+      const b = Math.max(i, dayA);
+      setWin([a * DAY, (b + 1) * DAY]);
+      return;
+    }
+    setWin([i * DAY, (i + 1) * DAY]);
+  };
 
   const createHere = () => {
     if (!blank) return;
@@ -211,9 +237,10 @@ export default function MapView() {
                   className="mrow"
                   onClick={() => {
                     setList(false);
-                    pickPin(e.id);
+                    router.push(e.href ?? `/e/${e.id}/`);
                   }}
                 >
+                  <span className="mav" style={{ backgroundImage: `url(${e.img})` }} aria-hidden="true" />
                   <span className="tt">
                     <b>{e.title}</b>
                     <i>
@@ -260,7 +287,7 @@ export default function MapView() {
 
           <DayStrip
             days={[dayA, dayB]}
-            onPick={(d) => setWin([d * 1440, (d + 1) * 1440])}
+            onPick={pickDay}
             onRange={(a, b) => setWin([a * 1440, (b + 1) * 1440])}
             onCalendar={() => setCal(true)}
           />

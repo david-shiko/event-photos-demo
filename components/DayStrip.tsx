@@ -13,8 +13,8 @@ const CAL_ICON = (
   </svg>
 );
 
-/* Полоса дней: тап — одни сутки, палец поперёк — не больше двух подряд.
-   Двое суток — это максимум окна: 48 часов.
+/* Полоса дней: тап — один день, второй тап — второй конец диапазона, дни между
+   считаются целиком. Повторный тап по единственному дню снимает выбор.
    Календарь справа открывает те же даты месяцем: лента и он меняют одно окно. */
 export default function DayStrip({
   days,
@@ -68,8 +68,6 @@ export default function DayStrip({
           let hit = indexAt(e.clientX, e.clientY);
           if (hit == null) return;
           if (hit === d.b) return;
-          /* дальше соседних суток не тянем: окно не длиннее 48 часов */
-          if (Math.abs(hit - d.a) > 1) hit = d.a + Math.sign(hit - d.a);
           if (!moved.current) {
             moved.current = true;
             try {

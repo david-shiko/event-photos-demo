@@ -284,10 +284,22 @@ button { font-family: inherit; }
 }
 /* у видео кадра нет: тёмный квадрат с треугольником, размер и имя всё равно настоящие */
 .upl .f .th.v { background: #2a2622; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 11px; }
-.upl .f .nm { font-size: 12px; font-weight: 600; }
+.upl .f .fi { flex: 1; min-width: 0; }
+.upl .f .nm {
+  font-size: 12px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .upl .f .st { font-size: 10.5px; color: var(--mut); margin-top: 1px; }
 .upl .f .st.ok { color: #2f8a52; }
-.upl .f .bar2 { margin-left: auto; width: 64px; height: 4px; border-radius: 2px; background: #e8e2d6; overflow: hidden; }
+.upl .f .bar2 { flex: none; width: 44px; height: 4px; border-radius: 2px; background: #e8e2d6; overflow: hidden; }
+/* отмена одного файла, повтор упавшего и отмена всей очереди */
+.upl .rowact {
+  flex: none; border: 0; background: none; font: inherit; font-size: 9.5px; color: var(--mut);
+  padding: 4px 2px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+}
+.upl .rowact.x { font-size: 17px; line-height: 1; width: 24px; text-decoration: none; color: #8d8a83; }
+.upl .rowact:disabled { opacity: 0.45; cursor: default; }
+.upl .pickline .go.ghost { background: #e9e4d9; color: #3f3d38; }
 .upl .f .bar2 i { display: block; height: 100%; background: var(--ink); }
 .upl .f .pc { margin-left: auto; font-size: 10.5px; color: var(--mut); font-variant-numeric: tabular-nums; }
 .upl .banner {

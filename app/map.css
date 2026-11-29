@@ -117,8 +117,8 @@
   transform: translateX(-50%);
   width: max-content;
   max-width: 140px;
-  /* поля одинаковые со всех сторон: сбоку не должно быть шире, чем сверху */
-  padding: 2px 2px;
+  /* без полей: подпись касается кружка, зазора нет */
+  padding: 0;
   border-radius: 5px;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -141,7 +141,7 @@
 .lpin .nm.nm-off { opacity: 0; pointer-events: none; }
 /* сторона подписи — как text-variable-anchor: JS выбирает ту, где меньше наложений */
 .lpin .nm.nm-r, .lstack .nm.nm-r {
-  left: calc(100% + 2px);
+  left: 100%;
   right: auto;
   top: 50%;
   bottom: auto;
@@ -150,7 +150,7 @@
 }
 .lpin .nm.nm-l, .lstack .nm.nm-l {
   left: auto;
-  right: calc(100% + 2px);
+  right: 100%;
   top: 50%;
   bottom: auto;
   transform: translateY(-50%);
@@ -159,7 +159,7 @@
 .lpin .nm.nm-t, .lstack .nm.nm-t {
   left: 50%;
   top: auto;
-  bottom: calc(100% + 2px);
+  bottom: 100%;
   transform: translateX(-50%);
 }
 /* у одиночного пина кнопка на 8 px больше кружка: 4 px от края кнопки — это край кружка,
@@ -208,11 +208,11 @@
 .lstack .nm {
   position: absolute;
   left: 50%;
-  /* отсчёт от рамки в 3 px: получается тот же зазор 2 px, что у одиночного пина */
-  top: calc(var(--pin, 52px) - 1px);
+  /* вплотную к кольцу: зазора нет */
+  top: var(--pin, 52px);
   transform: translateX(-50%);
   max-width: 152px;
-  padding: 4px 4px;
+  padding: 0;
   border-radius: 6px;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -424,6 +424,16 @@
   cursor: pointer;
 }
 .mrow:active { background: #f7f4ee; }
+/* аватар вечера в списке: та же обложка, что на пине, — строка узнаётся без чтения */
+.mrow .mav {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  background-size: cover;
+  background-position: center;
+  background-color: #eae5da;
+}
 .mrow .tt { flex: 1; min-width: 0; }
 .mrow .tt b {
   display: block;
@@ -675,6 +685,18 @@
 .rail.day .rbar::after,
 .rail.day .rfill::after { background-image: none; }
 .rail.day .rtick em { font-weight: 650; color: #8d8a83; }
+/* стык суток: белая черта в тёмном крае видна и на зелёной заливке, и на светлом треке */
+.rcut {
+  position: absolute;
+  top: 2px;
+  height: 24px;
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(22, 24, 28, 0.42);
+  border-radius: 2px;
+  pointer-events: none;
+}
 .rfill {
   position: absolute;
   top: 10px;

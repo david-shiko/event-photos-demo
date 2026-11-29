@@ -30,12 +30,13 @@ function open(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveUpload(eventId: string, file: File): Promise<void> {
+export async function saveUpload(eventId: string, file: File): Promise<string> {
   const db = await open();
+  const id = `${eventId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
     tx.objectStore(STORE).put({
-      id: `${eventId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      id,
       eventId,
       name: file.name,
       type: file.type,
@@ -43,6 +44,20 @@ export async function saveUpload(eventId: string, file: File): Promise<void> {
       addedAt: Date.now(),
       blob: file,
     } satisfies StoredUpload);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+  db.close();
+  return id;
+}
+
+/** Отмена: файл уже лёг в базу — убираем его, чтобы отмена была настоящей. */
+export async function removeUpload(id: string): Promise<void> {
+  const db = await open();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).delete(id);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);

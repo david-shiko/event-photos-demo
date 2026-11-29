@@ -100,9 +100,17 @@ export default [
         return { sum, all };
       });
       h.eq(s.sum, s.all, 'сумма моментов против счётчика в шапке');
-      await h.click(h.page, '.allbtn');
-      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 8000, 'все кадры');
-      h.eq(await h.page.$$eval('.feed .th', (els) => els.length), s.all, 'кадров в «Все кадры»');
+      /* подвала «все кадры» нет: сетка открывается моментом, и в ней ровно его кадры */
+      const first = await h.page.evaluate(() => {
+        const row = document.querySelector('.erow');
+        return {
+          count: Number((row?.querySelector('.etx span')?.textContent ?? '').match(/(\d+) кадр/)?.[1] ?? 0),
+          label: row?.querySelector('.etx b')?.textContent ?? '',
+        };
+      });
+      await h.click(h.page, '.erow');
+      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 8000, 'сетка момента');
+      h.eq(await h.page.$$eval('.feed .th', (els) => els.length), first.count, `в сетке «${first.label}» не все кадры`);
     },
   },
   {
@@ -171,6 +179,27 @@ export default [
       h.eq(s.accept, 'image/*,video/*', 'выбор принимает не фото и видео');
       h.eq(s.multiple, true, 'нельзя выбрать пачку файлов');
       h.eq(s.picks, 1, 'кнопка выбора не одна');
+    },
+  },
+  {
+    name: 'вечер: адрес ведёт на карту, счётчик — в список гостей',
+    run: async (h) => {
+      await h.go('/e/7kd2qf9xm/');
+      await h.waitFor(() => !!document.querySelector('.evenue'), 15000, 'адрес вечера');
+      const venue = await h.page.$eval('.evenue', (el) => el.getAttribute('href') ?? '');
+      h.ok(venue.includes('pin=7kd2qf9xm'), `адрес ведёт не на пин вечера: «${venue}»`);
+      const count = (await h.page.$eval('.plink', (el) => el.textContent ?? '')).trim();
+      await h.click(h.page, '.evenue');
+      await h.sleep(700);
+      h.ok(h.page.url().includes('pin=7kd2qf9xm'), 'адрес вечера не открыл карту на этом вечере');
+      await h.go('/e/7kd2qf9xm/');
+      await h.waitFor(() => !!document.querySelector('.plink'), 15000, 'счётчик людей');
+      await h.click(h.page, '.plink');
+      await h.waitFor(() => document.querySelectorAll('.grow').length > 0, 8000, 'список гостей');
+      const head = (await h.page.$eval('.ghead .gcnt', (el) => el.textContent ?? '')).trim();
+      h.eq(head, count, 'в шапке гостей другое число, чем на вечере');
+      const named = await h.page.evaluate(() => document.querySelectorAll('.grow:not(.anon)').length);
+      h.ok(named > 0, 'в списке гостей никто не представился');
     },
   },
 ];

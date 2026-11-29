@@ -219,10 +219,16 @@ export default function EventView({ id }: { id: string }) {
               {dow ? `, ${dow}` : ''}
             </div>
             <div className="eh1">{event.title}</div>
-            <div className="evenue">{event.venue}</div>
+            <Link className="evenue" href={`/?pin=${event.id}`} aria-label={`Показать ${event.venue} на карте`}>
+              {event.venue}
+            </Link>
             <div className="estats">
               <span className="dot-ok" />
-              <b>{frames(allCount)}</b> · {people(event.sources)} · {guestCount} принесли гости
+              <b>{frames(allCount)}</b> ·{' '}
+              <Link className="plink" href={`/e/${event.id}/guests/`}>
+                {people(event.sources)}
+              </Link>{' '}
+              · {guestCount} принесли гости
             </div>
 
             <div className="esec">
@@ -251,18 +257,13 @@ export default function EventView({ id }: { id: string }) {
             </div>
           </div>
 
-          <div className="efoot">
-            {wasThere ? (
+          {wasThere && (
+            <div className="efoot">
               <button className="find" onClick={() => openMoment(around?.id ?? null)}>
                 Найти себя · вы были в {wasThere}
               </button>
-            ) : (
-              <span />
-            )}
-            <button className="allbtn" onClick={() => openMoment(null)}>
-              Все {allCount} кадров ›
-            </button>
-          </div>
+            </div>
+          )}
         </>
       )}
 

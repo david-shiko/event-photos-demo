@@ -127,8 +127,6 @@ export default function TimeRail({
     hold.current = null;
     window.clearTimeout(h.timer);
     drag.current = null;
-    /* окно уже двое суток: третьи не приезжают, 48 часов — потолок */
-    if (days[1] > days[0]) return;
     const side = h.dir ?? (h.x < (a + b) / 2 ? 'left' : 'right');
     if (side === 'left') {
       if (a > 0) onWin(Math.max(0, a - DAY), b);
@@ -161,6 +159,10 @@ export default function TimeRail({
   /* часовые деления рисует сам трек: их может быть 24 или 48, тэгами это мусор */
   const slots = byDay ? 0 : span / 60;
 
+  /* граница суток: белая черта с тёмным краем читается и на заливке, и на треке */
+  const cuts: number[] = [];
+  for (let d = days[0] + 1; d <= days[1]; d++) cuts.push(d * DAY);
+
   return (
     <div
       className={`rail${byDay ? ' day' : ''}`}
@@ -174,7 +176,7 @@ export default function TimeRail({
       data-scale={byDay ? 'day' : 'hour'}
       tabIndex={0}
       aria-label={`Промежуток ${clockOf(a).label}, ${clockOf(a).time} — ${clockOf(b).time}`}
-      aria-description="Удержите ленту слева или справа, чтобы добавить вторые сутки"
+      aria-description="Удержите ленту слева или справа, чтобы добавить сутки"
       onKeyDown={(e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         e.preventDefault();
@@ -234,6 +236,9 @@ export default function TimeRail({
           onPointerUp={drop}
           onPointerCancel={drop}
         />
+        {cuts.map((m) => (
+          <span key={m} className="rcut" style={{ left: `${pct(m)}%` }} aria-hidden="true" />
+        ))}
         {ticks.map((m) => (
           <span key={m} className="rtick" style={{ left: `${pct(m)}%` }}>
             <i />
