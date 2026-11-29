@@ -50,7 +50,6 @@ export default function Guests({ id }: { id: string }) {
                 {g.time} · {g.frames} {plural(g.frames, 'кадр', 'кадра', 'кадров')}
               </i>
             </span>
-            {!g.named && <span className="gm">нет имени</span>}
           </div>
         ))}
       </div>
