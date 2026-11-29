@@ -76,6 +76,10 @@ export const state = (page) =>
       dayA,
       dayB,
       step: Number(rail.dataset.step),
+      slots: Number(rail.dataset.slots),
+      sumB: document.querySelector('.msum b')?.textContent ?? '',
+      sumS: document.querySelector('.msum span')?.textContent ?? '',
+      reset: !!document.querySelector('.msum .rst'),
       /* пикселей на минуту: лента вжата в экран, масштаб меняется от дней */
       scale: tr.getBoundingClientRect().width / ((dayB - dayA + 1) * 1440),
       ticks: [...document.querySelectorAll('.rtick em')].map((e) => e.textContent).join(' '),
@@ -157,15 +161,18 @@ export default [
       const a = await state(h.page);
       const right = await knobPoint(h.page, 'r');
       h.ok(!!right, 'нет правого кружка окна');
-      await dragFrom(h.page, right.x, right.y, -20);
+      /* окно ходит часом и не сжимается короче трёх часов */
+      await dragFrom(h.page, right.x, right.y, -400);
       const b = await state(h.page);
-      h.near(b.to - a.to, -20 / a.scale, 16, 'правый край не поехал за кружком');
+      h.eq(b.span, 180, 'правый край остановился не на трёх часах');
+      h.eq((a.to - b.to) % 60, 0, 'правый край встал не на час');
       h.eq(b.from, a.from, 'перенос правого края сдвинул левый');
       const left = await knobPoint(h.page, 'l');
       h.ok(!!left, 'нет левого кружка окна');
-      await dragFrom(h.page, left.x, left.y, -20);
+      await dragFrom(h.page, left.x, left.y, -100);
       const c = await state(h.page);
-      h.near(c.from - b.from, -20 / a.scale, 16, 'левый край не поехал за кружком');
+      h.ok(b.from - c.from >= 60, `левый край не поехал за кружком: ${c.from - b.from} мин`);
+      h.near(c.from - b.from, -100 / a.scale, 90, 'левый край не поехал за кружком');
       h.eq(c.to, b.to, 'перенос левого края сдвинул правый');
     },
   },
@@ -240,11 +247,12 @@ export default [
     },
   },
   {
-    name: 'лента: часы редеют с двумя сутками',
+    name: 'лента: деление — час, подписи редеют с двумя сутками',
     run: async (h) => {
       await openDay(h, 0);
       const one = await state(h.page);
-      h.eq(one.step, 180, 'на одном дне шаг меток');
+      h.eq(one.step, 180, 'на одном дне шаг подписей');
+      h.eq(one.slots, 24, 'на одном дне часовых делений');
       h.eq(one.ticks, '00:00 03:00 06:00 09:00 12:00 15:00 18:00 21:00 00:00', 'подписи часов одного дня');
       const a = await h.boxOf(h.page, '.days button', 0);
       const b = await h.boxOf(h.page, '.days button', 1);
@@ -255,8 +263,76 @@ export default [
       await h.page.mouse.up();
       await h.sleep(800);
       const two = await state(h.page);
-      h.eq(two.step, 360, 'на двух сутках шаг меток');
+      h.eq(two.step, 360, 'на двух сутках шаг подписей');
+      h.eq(two.slots, 48, 'на двух сутках часовых делений');
       h.eq(two.ticks, '00:00 06:00 12:00 18:00 00:00 06:00 12:00 18:00 00:00', 'подписи часов двух суток');
+    },
+  },
+  {
+    name: 'дни: палец по полосе берёт несколько суток',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
+      const a = await h.boxOf(h.page, '.days button', 3);
+      const b = await h.boxOf(h.page, '.days button', 5);
+      const y = Math.round(a.y + a.h / 2);
+      const x0 = Math.round(a.x + a.w / 2);
+      const cdp = await h.page.context().newCDPSession(h.page);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
+      for (let i = 1; i <= 8; i++) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: Math.round(x0 + ((b.x + b.w / 2 - x0) * i) / 8), y }],
+        });
+        await h.sleep(30);
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach();
+      await h.sleep(900);
+      const on = await h.page.$$eval('.days button.on b', (els) => els.map((e) => e.textContent).join(' '));
+      h.eq(on, '13 14 15', 'палец по дням отметил не те сутки');
+    },
+  },
+  {
+    name: 'календарь: полоса по дням и колесо минут',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
+      await h.click(h.page, '.days button.cal');
+      await h.waitFor(() => !!document.querySelector('.calgrid'), 6000, 'календарь');
+      const cell = (t) =>
+        h.page.evaluate((txt) => {
+          const el = [...document.querySelectorAll('.calgrid button')].find((b) => b.textContent.trim() === txt);
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        }, t);
+      const c13 = await cell('13');
+      const c14 = await cell('14');
+      h.ok(!!c13 && !!c14, 'в календаре нет 13 и 14 июля');
+      /* полоса по клеткам: две даты одним движением, без второго тапа */
+      await h.page.mouse.move(c13.x, c13.y);
+      await h.page.mouse.down();
+      await h.page.mouse.move(c14.x, c14.y, { steps: 8 });
+      await h.page.mouse.up();
+      await h.sleep(500);
+      const days = await h.page.evaluate(() => {
+        const w = document.querySelector('.calwrap');
+        return [w.dataset.dayA, w.dataset.dayB];
+      });
+      h.eq(days.join('-'), '3-4', 'полоса по календарю отметила не те дни');
+      /* колесо минут: любая минута, а не сетка в четверть часа */
+      await h.click(h.page, '.caldrums .drum:last-child button', 37);
+      await h.sleep(400);
+      const t = await h.page.evaluate(() => [...document.querySelectorAll('.calval b')].map((b) => b.textContent));
+      h.eq(t[0], '18:37', 'колесо не выбрало минуту начала');
+      await h.click(h.page, '.calbtns .cta');
+      await h.sleep(900);
+      const s = await state(h.page);
+      /* часы переезжают вместе с днями: те же 18:37–23:00, но 13–14 июля */
+      h.eq(s.from, 3 * 1440 + 18 * 60 + 37, 'применённое начало окна');
+      h.eq(s.to, 4 * 1440 + 23 * 60, 'применённый конец окна');
+      h.eq(s.sumB, '18:37–23:00', 'строка выбора после календаря');
     },
   },
   {
@@ -299,7 +375,7 @@ export default [
     },
   },
   {
-    name: 'окно: стрелка клавиатуры двигает на 15 минут',
+    name: 'окно: стрелка клавиатуры двигает на час',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
@@ -308,8 +384,32 @@ export default [
       await h.page.keyboard.press('ArrowRight');
       await h.sleep(500);
       const b = await state(h.page);
-      h.near(b.from - a.from, 15, 6, 'шаг стрелки клавиатуры');
+      h.near(b.from - a.from, 60, 6, 'шаг стрелки клавиатуры');
       h.eq(b.span, a.span, 'стрелка растянула окно');
+    },
+  },
+  {
+    name: 'строка выбора: часы, длина окна и сброс',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
+      const a = await state(h.page);
+      h.eq(a.sumB, '18:00–23:00', 'в строке выбора начало и конец');
+      h.eq(a.sumS, '5 ч', 'в строке выбора длина окна');
+      h.ok(a.reset, 'в строке выбора нет сброса');
+      /* тянем правый край: строка должна сказать, что окно стало короче */
+      const right = await knobPoint(h.page, 'r');
+      h.ok(!!right, 'нет правого кружка окна');
+      await dragFrom(h.page, right.x, right.y, -40);
+      const b = await state(h.page);
+      h.ok(b.sumS !== a.sumS, `длина в строке не поменялась: «${b.sumS}»`);
+      if (b.clock !== 'весь день') h.eq(b.sumB, b.clock, 'строка выбора разошлась с шапкой');
+      await h.click(h.page, '.msum .rst');
+      await h.sleep(700);
+      const c = await state(h.page);
+      h.eq(c.sumB, '18:00–23:00', 'сброс вернул не тот вечер');
+      h.eq(c.sumS, '5 ч', 'сброс вернул не то окно');
+      h.eq(c.header.includes('11 июля'), true, `сброс вернул не 11 июля: «${c.header}»`);
     },
   },
   {

@@ -6,7 +6,7 @@ import Shell from './Shell';
 import LiveMap, { type Blank } from './LiveMap';
 import Sheet from './Sheet';
 import DayStrip from './DayStrip';
-import TimeRail, { type Win } from './TimeRail';
+import TimeRail, { DAY, type Win } from './TimeRail';
 import CalendarSheet from './CalendarSheet';
 import { asset, clockOf, DAYS, eventSpan, frames, mapEvents, placeOf, plural, sources, type MapEvent } from '@/lib/data';
 import { readCreated, type Created } from '@/lib/client';
@@ -18,6 +18,14 @@ const END = 7 * 1440; // 17 июля, 00:00
 const OPEN: Win = [1440 + 18 * 60, 1440 + 23 * 60];
 
 const onMap = mapEvents.filter((e) => !e.hidden);
+
+/* стрелка сброса: возвращает окно к вечеру, с которого карта открылась */
+const RST = () => (
+  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4.6 9.4A8 8 0 1 1 5.2 15" />
+    <path d="M4.2 4.4v5.2h5.2" />
+  </svg>
+);
 
 /* окно вокруг вечера: за полчаса до начала и после конца */
 const winOf = (e: MapEvent): Win => {
@@ -88,6 +96,17 @@ export default function MapView() {
   const whole = win[0] % 1440 === 0 && win[1] % 1440 === 0;
   const endTime = win[1] % 1440 === 0 ? '24:00' : clockOf(win[1]).time;
   const timeText = whole ? 'весь день' : `${clockOf(win[0]).time}–${endTime}`;
+  /* длина окна словами: без неё видно начало и конец, но не видно, сколько выбрал */
+  const mins = win[1] - win[0];
+  const dayPart = Math.floor(mins / DAY);
+  const hourPart = Math.floor((mins % DAY) / 60);
+  const minPart = mins % 60;
+  const durText =
+    dayPart > 0
+      ? `${dayPart} ${plural(dayPart, 'сутки', 'суток', 'суток')}${hourPart ? ` ${hourPart} ч` : ''}`
+      : minPart === 0
+        ? `${hourPart} ч`
+        : `${hourPart} ч ${minPart} мин`;
   const dateText =
     dayA === dayB
       ? `${DAYS[dayA].label}, ${DAYS[dayA].dow}`
@@ -200,12 +219,33 @@ export default function MapView() {
             <TimeRail days={[dayA, dayB]} win={win} onWin={(a, b) => setWin([a, b])} />
           ) : (
             /* на трёх сутках и больше час — это два пикселя: часы убираем, дни остаются */
-            <div className="mline">
-              <b>{dayCount} {plural(dayCount, 'сутки', 'суток', 'суток')}</b>
+            <div className="msum mline">
+              <b>
+                {dayCount} {plural(dayCount, 'сутки', 'суток', 'суток')}
+              </b>
               <span>
                 {shown.length} {plural(shown.length, 'событие', 'события', 'событий')}
               </span>
-              <button onClick={() => setWin([dayA * 1440, (dayA + 1) * 1440])}>уточнить часы ›</button>
+              <button className="uph" onClick={() => setWin([dayA * 1440, (dayA + 1) * 1440])}>
+                уточнить часы ›
+              </button>
+              <button className="rst" aria-label="Сбросить выбор" onClick={() => setWin(OPEN)}>
+                <RST /> сброс
+              </button>
+            </div>
+          )}
+          {/* третья строка: чем кончился выбор и сброс к вечеру, с которого карта открылась */}
+          {dayCount <= 2 && (
+            <div className="msum">
+              <b>{timeText}</b>
+              <span>{durText}</span>
+              <button
+                className="rst"
+                aria-label="Сбросить выбор"
+                onClick={() => setWin(OPEN)}
+              >
+                <RST /> сброс
+              </button>
             </div>
           )}
         </div>

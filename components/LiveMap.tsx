@@ -245,9 +245,7 @@ export default function LiveMap({
   useEffect(() => {
     let dead = false;
 
-    /* names=false — пересчёт на каждом кадре зума: подписи там только мешают раскладке,
-       их ставит zoomend, когда жест закончился */
-    const sync = async (names = true) => {
+    const sync = async () => {
       const maplibregl = await import('maplibre-gl');
       const m = map.current;
       if (dead || !m || !ready.current) return;
@@ -347,7 +345,7 @@ export default function LiveMap({
         el.classList.toggle('on', !!on && !!el.dataset.ids?.split('+').includes(on));
       });
 
-      if (names) placeNames();
+      placeNames();
     };
 
     sync();
@@ -355,14 +353,15 @@ export default function LiveMap({
        Карта создаётся в другом эффекте, поэтому вешаем обработчик и сразу,
        и по её готовности — сработает первый. */
     const onZoom = () => sync();
-    /* стопки раскладываются прямо в жесте, а не после того, как отпустили пальцы:
-       считаем группы на каждом кадре зума (кадр — один пересчёт, дороже не надо) */
+    /* Карта выглядит одинаково и с пальцами на экране, и после того, как их убрали:
+       группы, размер пина и стороны подписей считаем на каждом кадре жеста.
+       Раньше подписи ставились только на moveend — и после отпускания всё прыгало. */
     let frame = 0;
     const live = () => {
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        sync(false);
+        sync();
       });
     };
     let hooked = false;
@@ -371,8 +370,9 @@ export default function LiveMap({
       if (!mm || hooked) return;
       mm.on('zoomend', onZoom);
       mm.on('zoom', live);
-      /* подписи переезжают вместе с пинами: край экрана и соседи меняются и при панораме */
-      mm.on('moveend', placeNames);
+      /* панорама тоже двигает подписи: край экрана и соседи меняются по ходу жеста */
+      mm.on('move', live);
+      mm.on('moveend', onZoom);
       hooked = true;
     };
     const onReady = () => {
@@ -388,7 +388,8 @@ export default function LiveMap({
       if (hooked) {
         map.current?.off('zoomend', onZoom);
         map.current?.off('zoom', live);
-        map.current?.off('moveend', placeNames);
+        map.current?.off('move', live);
+        map.current?.off('moveend', onZoom);
       }
     };
   }, [events, dim]);

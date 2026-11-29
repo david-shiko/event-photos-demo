@@ -501,6 +501,51 @@ export default [
     },
   },
   {
+    name: 'карта: с пальцами и без — одно и то же',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => document.querySelectorAll('.lpin, .lstack').length > 0, 45000, 'пины');
+      await sleep(1600);
+      const spot = await wideSpot(h.page);
+      h.ok(!!spot, 'на карте нет места для пинча');
+      const sig = () =>
+        h.page.evaluate(() =>
+          [...document.querySelectorAll('.lpin, .lstack')]
+            .map((el) => {
+              const chip = el.querySelector('.nm');
+              const side = [...chip.classList].filter((c) => /^nm-(b|r|l|t|off)$/.test(c)).join(',');
+              const r = el.getBoundingClientRect();
+              return [chip.textContent.trim(), side, Math.round(r.x), Math.round(r.y)];
+            })
+            .sort((a, b) => a[0].localeCompare(b[0])),
+        );
+      const cdp = await h.page.context().newCDPSession(h.page);
+      const pts = (d) => [
+        { x: Math.round(spot.x - d / 2), y: spot.y, id: 1 },
+        { x: Math.round(spot.x + d / 2), y: spot.y, id: 2 },
+      ];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(60) });
+      for (let i = 1; i <= 6; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(60 + i * 20) });
+        await sleep(120);
+      }
+      /* кадр снят, пока пальцы ещё на экране: ровно это видит человек */
+      await sleep(400);
+      const mid = await sig();
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach();
+      await sleep(900);
+      const after = await sig();
+      h.eq(mid.length, after.length, 'пока пальцы на карте, пинов другое число');
+      for (let i = 0; i < after.length; i++) {
+        h.eq(mid[i][0], after[i][0], `подпись №${i} пропала в жесте`);
+        h.eq(mid[i][1], after[i][1], `подпись «${after[i][0]}» в жесте стоит не с той стороны`);
+        h.near(mid[i][2], after[i][2], 4, `подпись «${after[i][0]}» уехала по x после отпускания`);
+        h.near(mid[i][3], after[i][3], 4, `подпись «${after[i][0]}» уехала по y после отпускания`);
+      }
+    },
+  },
+  {
     name: 'форма вечера: назад ведёт на карту',
     run: async (h) => {
       await h.go('/');

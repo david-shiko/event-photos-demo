@@ -1,22 +1,22 @@
 'use client';
 
-import { useRef } from 'react';
+import { useRef, type CSSProperties } from 'react';
 import { clockOf } from '@/lib/data';
 
 export type Win = [number, number];
 
-/* окно двигается шагом в четверть часа */
-const SNAP = 15;
+/* Окно двигается часом: одно деление ленты — час, как и просили.
+   Мельче не надо: подписи часов идут через 3 и 6, и час на глаз уже одно деление. */
+const SNAP = 60;
 export const DAY = 1440;
-/* Окно не короче шага сетки: на сутках это три часа, на двух — шесть.
-   Короче деления край окна не встаёт, и два кружка в 20 px не слипаются. */
+/* Окно не короче трёх часов на сутках и шести на двух: короче — кружки слипаются. */
 export const gapOf = (days: [number, number]) => ((days[1] - days[0] + 1) * DAY > DAY ? 360 : 180);
 
 const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b);
 const snap = (v: number) => Math.round(v / SNAP) * SNAP;
 
 /* Ползунок суток: лента показывает ровно выбранные дни, прокрутки нет.
-   Сутки — метка каждые три часа, двое суток — каждые шесть. */
+   Каждое деление — час; подписи — через три часа на сутках и через шесть на двух. */
 export default function TimeRail({
   days,
   win,
@@ -93,6 +93,8 @@ export default function TimeRail({
 
   const ticks: number[] = [];
   for (let m = 0; m <= span; m += step) ticks.push(from + m);
+  /* часовые деления рисует сам трек: их может быть 24 или 48, тэгами это мусор */
+  const slots = span / 60;
 
   return (
     <div
@@ -102,20 +104,26 @@ export default function TimeRail({
       data-day-a={days[0]}
       data-day-b={days[1]}
       data-step={step}
+      data-slot={60}
+      data-slots={slots}
       tabIndex={0}
       aria-label={`Промежуток ${clockOf(a).label}, ${clockOf(a).time} — ${clockOf(b).time}`}
       onKeyDown={(e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         e.preventDefault();
         const dir = e.key === 'ArrowLeft' ? -1 : 1;
-        const shift = (e.shiftKey ? 60 : 15) * dir;
+        const shift = (e.shiftKey ? 180 : 60) * dir;
         const w = b - a;
         if (w >= span) return;
         const start = clamp(a + shift, from, to - w);
         onWin(start, start + w);
       }}
     >
-      <div className="rtrack" ref={track}>
+      <div
+        className="rtrack"
+        ref={track}
+        style={{ '--h': `${100 / slots}%` } as CSSProperties}
+      >
         <span className="rbar" />
         <span
           className="rfill"
