@@ -180,9 +180,15 @@ export default [
             'nm-l': p.left - c.right,
           }[side];
           const overlap = c.left < p.right && c.right > p.left && c.top < p.bottom && c.bottom > p.top;
+          /* плашка по ширине самой длинной строки: воздуха по бокам быть не должно */
+          const range = document.createRange();
+          range.selectNodeContents(chip);
+          const lines = [...range.getClientRects()].map((r) => r.width);
+          const slack = Math.round(c.width - Math.max(0, ...lines));
           out.push({
             side,
             gap: Math.round(gap),
+            slack,
             overlap,
             w: Math.round(c.width),
             h: Math.round(c.height),
@@ -195,6 +201,7 @@ export default [
       for (const l of s) {
         h.ok(!l.overlap, `подпись «${l.text}» накрыла свой пин`);
         h.eq(l.gap, 0, `зазор между подписью «${l.text}» и пином (${l.side})`);
+        h.ok(l.slack <= 14, `плашка «${l.text}» шире текста на ${l.slack} px`);
         h.ok(l.w <= 162, `подпись «${l.text}» шириной ${l.w} px — расползлась по карте`);
         h.ok(l.text.length <= 41, `название в ${l.text.length} символов — не ограничили`);
         h.ok(l.h <= 52, `подпись «${l.text}» высотой ${l.h} px — строк больше трёх`);

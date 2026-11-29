@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import Back from './Nav';
 import { asset } from '@/lib/data';
 import { useCopy } from '@/lib/client';
@@ -64,15 +63,6 @@ export default function PreEvent({
             </div>
           </>
         )}
-
-        <div className="prea">
-          <Link className="p" href="/e/7kd2qf9xm/">
-            Что бывает, когда кадры приехали
-          </Link>
-          <Link className="ghost2" href="/">
-            На карту
-          </Link>
-        </div>
       </div>
     </>
   );

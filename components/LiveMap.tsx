@@ -116,6 +116,28 @@ export default function LiveMap({
     titles.slice(0, n).map((t) => `<i>${mapName(t)}</i>`).join('') +
     (titles.length > n ? `<i class="more">ещё ${titles.length - n}</i>` : '');
 
+  /* Плашка по ширине самой длинной строки: у длинного названия коробка упиралась
+     в max-width и оставалась шире текста — «Фотопрогулка по Бауманской» висела
+     с воздухом по бокам. Меряем строки и сужаем до них. */
+  const SHRINK_PAD = 12; /* 4 px поля с двух сторон плюс запас на округление */
+  const shrinkChip = (el: HTMLElement) => {
+    const chip = el.querySelector<HTMLElement>('.nm');
+    if (!chip) return;
+    let want = 0;
+    if (el.classList.contains('lstack')) {
+      const rows = [...chip.querySelectorAll('i')];
+      want = Math.max(0, ...rows.map((r) => r.scrollWidth));
+    } else {
+      const range = document.createRange();
+      range.selectNodeContents(chip);
+      want = Math.max(0, ...Array.from(range.getClientRects()).map((r) => r.width));
+    }
+    if (!want) return;
+    const max = chip.getBoundingClientRect().width;
+    const target = Math.min(max, Math.ceil(want) + SHRINK_PAD);
+    if (target > 24 && target < max - 1) chip.style.width = `${target}px`;
+  };
+
   const placeNames = () => {
     const marks = [...pins.current.values()].map((mk) => mk.getElement());
     if (!marks.length) return;
@@ -140,6 +162,10 @@ export default function LiveMap({
       if (!isStack(el) && sel && el.dataset.ids?.split('+').includes(sel)) {
         chip.classList.add('nm-off');
         continue;
+      }
+      if (!el.dataset.fitted) {
+        el.dataset.fitted = '1';
+        shrinkChip(el);
       }
       const scores: Record<string, number> = {};
       const rects: Record<string, DOMRect> = {};

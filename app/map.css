@@ -118,7 +118,8 @@
   top: calc(50% + var(--pin, 52px) / 2);
   transform: translateX(-50%);
   width: max-content;
-  padding: 2px 7px;
+  /* 4 px по горизонтали: плашка по ширине текста, без воздуха по бокам */
+  padding: 2px 4px;
   border-radius: 7px;
   background: rgba(26, 24, 20, 0.86);
   border: 0;
