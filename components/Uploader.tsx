@@ -109,7 +109,7 @@ export default function Uploader() {
         </Link>
         <span className="ttl">{running ? 'Загрузка' : done ? 'Готово' : 'Ваши кадры'}</span>
         <Link className="act" href="/e/7kd2qf9xm/">
-          Вечер
+          Свадьба Ани
         </Link>
       </div>
 
@@ -132,7 +132,8 @@ export default function Uploader() {
             <div className="ic">＋</div>
             <div className="h">Добавьте кадры в вечер Ани</div>
             <div className="d">
-              Выберите фото и видео из галереи. Кадры увидят все, кто откроет ссылку.
+              Выберите фото и видео из галереи — видео до 2 минут, 1080p. Кадры увидят все,
+              кто откроет ссылку.
             </div>
             <button className="pick" onClick={() => input.current?.click()}>
               Выбрать файлы
@@ -186,6 +187,7 @@ export default function Uploader() {
               )}
               {done && <span className="go" style={{ background: '#eef4ea', color: '#2f7a4c' }}>готово</span>}
             </div>
+            {!running && !done && <div className="vhint">видео до 2 минут, 1080p</div>}
           </div>
         )}
 
@@ -239,16 +241,6 @@ export default function Uploader() {
           </div>
         )}
 
-        <div className="ufoot">
-          <Link className="cta" href="/e/7kd2qf9xm/">
-            {done ? 'Открыть вечер' : 'Вернуться в вечер'}
-          </Link>
-          <div className="sum">
-            {done
-              ? `${items.length} из ${items.length} готово`
-              : 'видео до 2 минут, 1080p'}
-          </div>
-        </div>
       </div>
     </Shell>
   );
