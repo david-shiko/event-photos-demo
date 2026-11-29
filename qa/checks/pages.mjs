@@ -274,6 +274,21 @@ export default [
       const named = await h.page.$$eval('.grow:not(.anon)', (els) => els.length);
       h.eq(Number((tabs[1].match(/(\d+)/) ?? [])[1]), named, 'во вкладке «Представились» не то число');
       h.eq(Number((tabs[2].match(/(\d+)/) ?? [])[1]), all - named, 'во вкладке «Без имени» не то число');
+      /* вкладки плоские: подложки и тени нет, выбор виден по черте под активной */
+      const look = await h.page.evaluate(() => {
+        const bar = document.querySelector('.gtabs');
+        const on = document.querySelector('.gtabs button.on');
+        const cs = getComputedStyle(bar);
+        const co = getComputedStyle(on);
+        return {
+          bg: cs.backgroundColor,
+          shadow: co.boxShadow,
+          line: getComputedStyle(on, '::after').height,
+        };
+      });
+      h.ok(/rgba\(0, 0, 0, 0\)|transparent/.test(look.bg), `у вкладок осталась подложка: ${look.bg}`);
+      h.ok(look.shadow === 'none', `у активной вкладки осталась тень: ${look.shadow}`);
+      h.eq(look.line, '2px', 'у активной вкладки нет черты');
       await h.click(h.page, '.gtabs button', 2);
       await h.sleep(300);
       const anon = await h.page.evaluate(() => ({

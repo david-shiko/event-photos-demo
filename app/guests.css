@@ -37,25 +37,26 @@
 }
 .glist::-webkit-scrollbar { width: 0; }
 
+/* Вкладки плоские: ни подложки, ни тени — выбор показывает черта под активной.
+   Вдавленная капсула читалась как поле ввода и перетягивала взгляд с имён. */
 .gtabs {
   flex: none;
   display: flex;
-  gap: 3px;
-  margin: 12px 12px 10px;
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--soft);
+  gap: 0;
+  margin: 10px 14px 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
 }
 .gtabs button {
   flex: 1;
   min-width: 0;
-  height: 30px;
+  height: 34px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 0;
   background: none;
-  color: var(--mut);
+  color: #8d8a83;
   font: inherit;
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -64,20 +65,31 @@
   justify-content: center;
   gap: 3px;
   padding: 0 2px;
+  position: relative;
   cursor: pointer;
 }
 .gtabs button i {
   font-style: normal;
-  font-weight: 650;
-  color: #8d8a83;
+  font-weight: 600;
+  color: #b3aea4;
   font-variant-numeric: tabular-nums;
 }
 .gtabs button.on {
-  background: var(--panel);
+  background: none;
   color: var(--ink);
-  box-shadow: 0 1px 3px rgba(20, 18, 14, 0.13);
+  font-weight: 650;
 }
-.gtabs button.on i { color: #23684b; }
+.gtabs button.on i { color: var(--ink); }
+.gtabs button.on::after {
+  content: '';
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ink);
+}
 
 .grow {
   display: flex;
