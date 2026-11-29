@@ -35,7 +35,10 @@ export default function CalendarSheet({ a, b, count, onApply, onClose }: Props) 
   });
   /* колесо правит одно поле за раз: «с» или «по», выбранное подсвечено */
   const [active, setActive] = useState<'from' | 'to'>('from');
+  /* месяц листается: стрелками и свайпом по заголовку; вечера живут только в июле */
+  const [month, setMonth] = useState(MONTH);
   const drag = useRef<{ a: number; id: number; moved: boolean } | null>(null);
+  const swipe = useRef<{ id: number; x: number; done: boolean } | null>(null);
 
   const gap = dayB > dayA ? 360 : 180;
 
@@ -83,18 +86,25 @@ export default function CalendarSheet({ a, b, count, onApply, onClose }: Props) 
   const from = Math.max(0, Math.min(start, 7 * MIN - gap));
   const total = count(from, end);
 
-  /* сетка месяца: недели с понедельника, дни вне июля — приглушены */
+  /* сетка месяца: недели с понедельника, дни вне месяца — приглушены */
   const cells: { day: number; date: number }[] = [];
-  const lead = new Date(YEAR, MONTH, 1).getDay(); // 0 = воскресенье
+  const lead = new Date(YEAR, month, 1).getDay(); // 0 = воскресенье
   const shift = (lead + 6) % 7;
   for (let i = 0; i < shift; i++) cells.push({ day: -1, date: 0 });
-  const daysIn = new Date(YEAR, MONTH + 1, 0).getDate();
+  const daysIn = new Date(YEAR, month + 1, 0).getDate();
   for (let d = 1; d <= daysIn; d++) cells.push({ day: d, date: d });
   while (cells.length % 7) cells.push({ day: -1, date: 0 });
 
+  /* выбрать можно только вечера демо: они все в июле */
   const pickable = (d: number) => {
+    if (month !== MONTH) return -1;
     const i = DAYS.findIndex((x) => Number(x.label.split(' ')[0]) === d);
     return i >= FIRST && i <= LAST ? i : -1;
+  };
+
+  const flip = (dir: number) => {
+    const next = Math.min(11, Math.max(0, month + dir));
+    if (next !== month) setMonth(next);
   };
 
   /* у конца есть 24:00 — это конец суток, а не полночь следующего дня */
@@ -120,14 +130,48 @@ export default function CalendarSheet({ a, b, count, onApply, onClose }: Props) 
         <button onClick={onClose}>Готово</button>
       </div>
 
-      <div className="calmon">
-        <span className="off" aria-hidden="true">‹</span>
+      <div
+        className="calmon"
+        onPointerDown={(e) => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          swipe.current = { id: e.pointerId, x: e.clientX, done: false };
+        }}
+        onPointerMove={(e) => {
+          const s = swipe.current;
+          if (!s || s.id !== e.pointerId || s.done) return;
+          const dx = e.clientX - s.x;
+          if (Math.abs(dx) < 36) return;
+          s.done = true;
+          flip(dx < 0 ? 1 : -1);
+        }}
+        onPointerUp={() => {
+          swipe.current = null;
+        }}
+        onPointerCancel={() => {
+          swipe.current = null;
+        }}
+      >
+        <button
+          className="monnav"
+          aria-label="Предыдущий месяц"
+          disabled={month === 0}
+          onClick={() => flip(-1)}
+        >
+          ‹
+        </button>
         <b>
           {new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' }).format(
-            new Date(YEAR, MONTH, 1),
+            new Date(YEAR, month, 1),
           )}
         </b>
-        <span className="off" aria-hidden="true">›</span>
+        <button
+          className="monnav"
+          aria-label="Следующий месяц"
+          disabled={month === 11}
+          onClick={() => flip(1)}
+        >
+          ›
+        </button>
       </div>
 
       <div className="caldow">
@@ -251,12 +295,18 @@ export default function CalendarSheet({ a, b, count, onApply, onClose }: Props) 
         >
           Весь день
         </button>
-        <button className="cta" onClick={() => onApply(from, end)}>
+        <button className="cta" disabled={month !== MONTH} onClick={() => onApply(from, end)}>
           Показать {total}
         </button>
       </div>
 
-      <div className="calhint">тапните два дня или проведите по ним · колесо — любая минута</div>
+      {month === MONTH ? (
+        <div className="calhint">тапните два дня или проведите по ним · колесо — любая минута</div>
+      ) : (
+        <button className="calhint calback" onClick={() => setMonth(MONTH)}>
+          в этом месяце вечеров нет · вернуться в июль
+        </button>
+      )}
     </div>
   );
 }

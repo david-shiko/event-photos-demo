@@ -19,6 +19,9 @@ export default function Drum({ n, value, label, fmt, onPick }: Props) {
   const box = useRef<HTMLDivElement>(null);
   /* пока колесо ставим из кода, его scroll не считается выбором человека */
   const quiet = useRef(false);
+  /* значение пришло от прокрутки: обратно его не докручиваем, иначе колесо
+     дёргается под пальцем — на минутах это видно сильнее всего */
+  const fromScroll = useRef(false);
 
   useEffect(() => {
     const el = box.current;
@@ -26,7 +29,10 @@ export default function Drum({ n, value, label, fmt, onPick }: Props) {
     const read = () => {
       if (quiet.current) return;
       const i = Math.max(0, Math.min(n - 1, Math.round(el.scrollTop / DRUM_ITEM)));
-      if (i !== value) onPick(i);
+      if (i !== value) {
+        fromScroll.current = true;
+        onPick(i);
+      }
     };
     el.addEventListener('scroll', read, { passive: true });
     return () => el.removeEventListener('scroll', read);
@@ -36,6 +42,11 @@ export default function Drum({ n, value, label, fmt, onPick }: Props) {
   useEffect(() => {
     const el = box.current;
     if (!el) return;
+    if (fromScroll.current) {
+      fromScroll.current = false;
+      /* колесо уже стоит на этом значении — не трогаем его под пальцем */
+      if (Math.round(el.scrollTop / DRUM_ITEM) === value) return;
+    }
     const want = value * DRUM_ITEM;
     if (Math.abs(el.scrollTop - want) < 1) return;
     quiet.current = true;

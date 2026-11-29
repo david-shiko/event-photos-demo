@@ -10,17 +10,25 @@ type Props = {
   onClose: () => void;
   className?: string;
   closeLabel?: string;
+  /** лист не тянется вниз: внутри жест нужен самому содержимому (календарь, колесо) */
+  still?: boolean;
   children: ReactNode;
 };
 
-export default function Sheet({ onClose, className = '', closeLabel = 'Закрыть', children }: Props) {
+export default function Sheet({
+  onClose,
+  className = '',
+  closeLabel = 'Закрыть',
+  still = false,
+  children,
+}: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
 
   useEffect(() => {
     const sheet = ref.current;
-    if (!sheet) return;
+    if (!sheet || still) return;
 
     let id: number | null = null;
     let y0 = 0;
@@ -36,6 +44,8 @@ export default function Sheet({ onClose, className = '', closeLabel = 'Закр�
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       /* список прокручен — вниз листается список, а не лист */
       if (sheet.scrollTop > 0) return;
+      /* колесо и сетка календаря тянут палец сами: лист под ними не едет */
+      if (e.target instanceof Element && e.target.closest('.drum, .calgrid')) return;
       id = e.pointerId;
       y0 = e.clientY;
       dy = 0;
@@ -78,7 +88,7 @@ export default function Sheet({ onClose, className = '', closeLabel = 'Закр�
       sheet.removeEventListener('pointerup', up);
       sheet.removeEventListener('pointercancel', up);
     };
-  }, []);
+  }, [still]);
 
   return (
     <>

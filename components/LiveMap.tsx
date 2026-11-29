@@ -98,7 +98,7 @@ export default function LiveMap({
   /* Подписи расставляются как text-variable-anchor в MapLibre: у каждой четыре стороны,
      берём ту, где меньше перекрытий с пинами и уже занятыми подписями. Коллизии MapLibre
      считает только для symbol-слоёв, а пины здесь — DOM-маркеры, поэтому стороны перебираем сами. */
-  const SIDES = ['nm-b', 'nm-r', 'nm-l', 'nm-t'];
+  const SIDES = ['nm-b', 'nm-t', 'nm-r', 'nm-l'];
 
   const area = (a: DOMRect, b: DOMRect) =>
     Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
@@ -145,7 +145,9 @@ export default function LiveMap({
         /* накрыть чужой пин хуже, чем другую подпись: пины важнее */
         const overPin = others.reduce((n, o) => n + area(r, o), 0) * 3;
         const overLabel = taken.reduce((n, t) => n + area(r, t), 0);
-        const score = overPin + overLabel + (cut ? 1e6 : 0) + SIDES.indexOf(side);
+        /* порядок сторон — это и есть приоритет: вниз, вверх, вправо, влево.
+           Вес заметный: сторона из списка важнее мелкого наложения подписи. */
+        const score = overPin + overLabel + (cut ? 1e6 : 0) + SIDES.indexOf(side) * 120;
         if (!best || score < best.score) best = { side, score, rect: r, cut, overPin };
       }
       chip.className = `nm ${best!.side}`;
@@ -330,7 +332,11 @@ export default function LiveMap({
               `<span class="nm nm-b">${mapName(lead.title)}</span>`;
             el.addEventListener('click', () => pick.current(lead.id));
           }
-          marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([g.lng, g.lat]).addTo(m);
+          /* subpixelPositioning: иначе карта округляет маркер до целого пикселя на
+             moveend — и после отпускания пальцев подписи сдвигаются на 1–2 px */
+          marker = new maplibregl.Marker({ element: el, anchor: 'center', subpixelPositioning: true })
+            .setLngLat([g.lng, g.lat])
+            .addTo(m);
           pins.current.set(key, marker);
         }
         const el = marker.getElement();
@@ -428,7 +434,7 @@ export default function LiveMap({
       host.className = 'pincard-host';
       /* карточка выше пинов: соседний пин не должен перекрывать ссылку */
       host.style.zIndex = '600';
-      cardMark.current = new L.Marker({ element: host, anchor: 'center' })
+      cardMark.current = new L.Marker({ element: host, anchor: 'center', subpixelPositioning: true })
         .setLngLat([e.lng, e.lat])
         .addTo(m);
       setCardHost(host);

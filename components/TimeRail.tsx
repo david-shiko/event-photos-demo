@@ -1,7 +1,7 @@
 'use client';
 
-import { useRef, type CSSProperties } from 'react';
-import { clockOf } from '@/lib/data';
+import { useEffect, useRef, type CSSProperties } from 'react';
+import { clockOf, DAYS } from '@/lib/data';
 
 export type Win = [number, number];
 
@@ -12,11 +12,17 @@ export const DAY = 1440;
 /* Окно не короче трёх часов на сутках и шести на двух: короче — кружки слипаются. */
 export const gapOf = (days: [number, number]) => ((days[1] - days[0] + 1) * DAY > DAY ? 360 : 180);
 
+/* Нажали и держим ленту — с этой стороны приезжают ещё сутки. */
+const HOLD = 420;
+/* Дальше семи суток демо не живёт: 10–16 июля. */
+const ALL = 7 * DAY;
+
 const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b);
 const snap = (v: number) => Math.round(v / SNAP) * SNAP;
 
 /* Ползунок суток: лента показывает ровно выбранные дни, прокрутки нет.
-   Каждое деление — час; подписи — через три часа на сутках и через шесть на двух. */
+   Каждое деление — час; подписи — через три часа на сутках и через шесть на двух.
+   На трёх сутках и больше часы не читаются: подписи — дни, а лента всегда на месте. */
 export default function TimeRail({
   days,
   win,
@@ -28,11 +34,16 @@ export default function TimeRail({
 }) {
   const track = useRef<HTMLDivElement>(null);
   const drag = useRef<null | { kind: 'start' | 'end' | 'move'; id: number; x: number; a: number; b: number }>(null);
+  /* долгое нажатие: таймер живёт здесь, чтобы pointerup его снимал */
+  const hold = useRef<null | { id: number; x: number; timer: number }>(null);
 
+  const dayCount = days[1] - days[0] + 1;
   const from = days[0] * DAY;
   const to = (days[1] + 1) * DAY;
   const span = to - from;
-  const step = span > DAY ? 360 : 180;
+  /* на трёх сутках час — четыре пикселя: лента показывает дни, а не часы */
+  const byDay = dayCount >= 3;
+  const step = byDay ? DAY : span > DAY ? 360 : 180;
   const gap = gapOf(days);
 
   const a = clamp(win[0], from, to);
@@ -65,22 +76,8 @@ export default function TimeRail({
     }
   };
 
-  const grab = (kind: 'start' | 'end' | 'move') => (e: React.PointerEvent) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    e.stopPropagation();
-    e.preventDefault();
-    drag.current = { kind, id: e.pointerId, x: e.clientX, a, b };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  };
-
-  const move = (e: React.PointerEvent) => {
-    const d = drag.current;
-    if (!d || d.id !== e.pointerId) return;
-    e.stopPropagation();
-    apply(e.clientX);
-  };
-
   const drop = (e: React.PointerEvent) => {
+    stopHold();
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     drag.current = null;
@@ -91,23 +88,84 @@ export default function TimeRail({
     }
   };
 
+  const grab = (kind: 'start' | 'end' | 'move') => (e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    drag.current = { kind, id: e.pointerId, x: e.clientX, a, b };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    /* держим кружок или середину окна — так и зовутся соседние сутки */
+    holdDown(e, kind === 'start' ? 'left' : kind === 'end' ? 'right' : null);
+  };
+
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    e.stopPropagation();
+    /* палец ещё не поехал: это может быть удержание, а не перенос окна */
+    if (hold.current) {
+      if (Math.abs(e.clientX - hold.current.x) <= 8) return;
+      stopHold();
+    }
+    apply(e.clientX);
+  };
+
+  /* ---- удержание на пустой части ленты: добавить сутки с этой стороны ---- */
+  const stopHold = () => {
+    if (!hold.current) return;
+    window.clearTimeout(hold.current.timer);
+    hold.current = null;
+  };
+
+  useEffect(() => stopHold, []);
+
+  const holdDown = (e: React.PointerEvent, dir: 'left' | 'right' | null = null) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const x = e.clientX;
+    const id = e.pointerId;
+    stopHold();
+    /* палец ушёл — это не удержание, а жест по ленте */
+    const timer = window.setTimeout(() => {
+      hold.current = null;
+      drag.current = null;
+      const side = dir ?? (x < (a + b) / 2 ? 'left' : 'right');
+      if (side === 'left') {
+        if (a > 0) onWin(Math.max(0, a - DAY), b);
+      } else if (b < ALL) {
+        onWin(a, Math.min(ALL, b + DAY));
+      }
+    }, HOLD);
+    hold.current = { id, x, timer };
+  };
+
+  const holdMove = (e: React.PointerEvent) => {
+    const h = hold.current;
+    if (h && (h.id !== e.pointerId || Math.abs(e.clientX - h.x) > 8)) stopHold();
+  };
+
   const ticks: number[] = [];
-  for (let m = 0; m <= span; m += step) ticks.push(from + m);
+  if (byDay) {
+    for (let d = days[0]; d <= days[1]; d++) ticks.push(d * DAY);
+  } else {
+    for (let m = 0; m <= span; m += step) ticks.push(from + m);
+  }
   /* часовые деления рисует сам трек: их может быть 24 или 48, тэгами это мусор */
-  const slots = span / 60;
+  const slots = byDay ? 0 : span / 60;
 
   return (
     <div
-      className="rail"
+      className={`rail${byDay ? ' day' : ''}`}
       data-from={a}
       data-to={b}
       data-day-a={days[0]}
       data-day-b={days[1]}
       data-step={step}
-      data-slot={60}
+      data-slot={byDay ? 0 : 60}
       data-slots={slots}
+      data-scale={byDay ? 'day' : 'hour'}
       tabIndex={0}
       aria-label={`Промежуток ${clockOf(a).label}, ${clockOf(a).time} — ${clockOf(b).time}`}
+      aria-description="Удержите ленту слева или справа, чтобы добавить ещё сутки"
       onKeyDown={(e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         e.preventDefault();
@@ -122,7 +180,11 @@ export default function TimeRail({
       <div
         className="rtrack"
         ref={track}
-        style={{ '--h': `${100 / slots}%` } as CSSProperties}
+        style={{ '--h': `${100 / (slots || 24)}%` } as CSSProperties}
+        onPointerDown={holdDown}
+        onPointerMove={holdMove}
+        onPointerUp={stopHold}
+        onPointerCancel={stopHold}
       >
         <span className="rbar" />
         <span
@@ -166,7 +228,7 @@ export default function TimeRail({
         {ticks.map((m) => (
           <span key={m} className="rtick" style={{ left: `${pct(m)}%` }}>
             <i />
-            <em>{clockOf(m).time}</em>
+            <em>{byDay ? DAYS[Math.floor(m / DAY)].label.split(' ')[0] : clockOf(m).time}</em>
           </span>
         ))}
       </div>

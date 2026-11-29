@@ -117,8 +117,9 @@
   transform: translateX(-50%);
   width: max-content;
   max-width: 140px;
-  padding: 3px 7px;
-  border-radius: 7px;
+  /* поля одинаковые со всех сторон: сбоку не должно быть шире, чем сверху */
+  padding: 3px 4px;
+  border-radius: 6px;
   background: var(--panel);
   border: 1px solid var(--line);
   box-shadow: 0 3px 10px rgba(20, 18, 14, 0.13);
@@ -140,7 +141,7 @@
 .lpin .nm.nm-off { opacity: 0; pointer-events: none; }
 /* сторона подписи — как text-variable-anchor: JS выбирает ту, где меньше наложений */
 .lpin .nm.nm-r, .lstack .nm.nm-r {
-  left: calc(100% + 8px);
+  left: calc(100% + 6px);
   right: auto;
   top: 50%;
   bottom: auto;
@@ -149,7 +150,7 @@
 }
 .lpin .nm.nm-l, .lstack .nm.nm-l {
   left: auto;
-  right: calc(100% + 8px);
+  right: calc(100% + 6px);
   top: 50%;
   bottom: auto;
   transform: translateY(-50%);
@@ -206,8 +207,8 @@
   top: calc(var(--pin, 52px) - 1px);
   transform: translateX(-50%);
   max-width: 152px;
-  padding: 4px 7px;
-  border-radius: 7px;
+  padding: 4px 4px;
+  border-radius: 6px;
   background: var(--panel);
   border: 1px solid var(--line);
   box-shadow: 0 3px 10px rgba(20, 18, 14, 0.13);
@@ -529,8 +530,8 @@
 }
 .days button.cal:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
 
-/* третья строка: что выбрано, сколько это длится и сброс.
-   На трёх сутках и больше она же заменяет ленту: часы уступают место периоду. */
+/* вторая полоса: что выбрано — дата, часы, длина — и сброс справа.
+   Стоит между днями и лентой: подпись выбора рядом с лентой, а не под ней. */
 .msum {
   display: flex;
   align-items: baseline;
@@ -550,16 +551,17 @@
   padding: 2px 0;
   cursor: pointer;
 }
-.msum .uph { margin-left: auto; }
+.msum b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msum span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .msum .rst {
   margin-left: auto;
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   color: #8d8a83;
   padding: 2px 0 2px 6px;
 }
-.msum .uph + .rst { margin-left: 6px; }
 .msum .rst:hover { color: var(--mint-dark); }
 .msum .rst svg { display: block; }
 
@@ -603,6 +605,10 @@
     transparent 1px var(--h, 4.17%)
   );
 }
+/* на трёх сутках и больше час тоньше пикселя: делений часов нет, подписи — дни */
+.rail.day .rbar::after,
+.rail.day .rfill::after { background-image: none; }
+.rail.day .rtick em { font-weight: 650; color: #8d8a83; }
 .rfill {
   position: absolute;
   top: 10px;
@@ -683,10 +689,27 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 2px 6px;
+  padding: 2px 0 6px;
+  /* месяц листается свайпом по заголовку; вертикаль отдаём листу */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.calmon b { font-size: 13px; font-weight: 650; }
-.calmon span { font-size: 16px; color: #cfcabe; padding: 0 8px; }
+.calmon b { flex: 1; text-align: center; font-size: 13px; font-weight: 650; }
+.calmon .monnav {
+  flex: none;
+  width: 34px;
+  height: 28px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: #5f5b52;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.calmon .monnav:disabled { color: #d8d3c8; cursor: default; }
 .caldow {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -760,11 +783,25 @@
 .calval.on b { color: var(--mint-dark); }
 .caldash { align-self: center; color: #cfcabe; font-size: 12px; }
 .caldrums {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 2px;
   margin-top: 6px;
+}
+/* выбранная строка приколота в середине: полоса не едет вместе с колесом */
+.caldrums::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 50%;
+  height: 34px;
+  transform: translateY(-50%);
+  border-radius: 10px;
+  background: rgba(67, 163, 123, 0.1);
+  pointer-events: none;
 }
 .ccolon { font-size: 20px; font-weight: 700; color: #b3ada2; padding-bottom: 2px; }
 
@@ -807,4 +844,18 @@
 .calbtns { display: flex; gap: 8px; margin-top: 10px; }
 .calbtns .cta { flex: 1; height: 42px; border-radius: 12px; font-size: 12.5px; }
 .calbtns .ghost { flex: none; height: 42px; padding: 0 14px; font-size: 12.5px; border-radius: 12px; }
+.calbtns .cta:disabled { opacity: 0.45; cursor: default; }
 .calhint { font-size: 10px; color: #a8a399; text-align: center; margin-top: 7px; }
+/* в июне и августе вечеров нет: вместо подсказки — дорога назад */
+.calhint.calback {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 10px;
+  color: var(--mint-dark);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 0;
+}

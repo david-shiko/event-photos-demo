@@ -14,12 +14,13 @@ import { readCreated, type Created } from '@/lib/client';
 const NOW = 1440 + 21 * 60 + 40; // 11 июля, 21:40 — «сейчас» в демо
 const START = 0; // 10 июля, 00:00
 const END = 7 * 1440; // 17 июля, 00:00
-/* окно по умолчанию — вечер 11 июля: и «сейчас» внутри, и краям есть куда ехать */
-const OPEN: Win = [1440 + 18 * 60, 1440 + 23 * 60];
+/* окно по умолчанию — «сейчас» и два часа в обе стороны: сброс возвращает к нему,
+   а не к придуманному вечеру. Так карта открывается на том, что идёт прямо сейчас. */
+const OPEN: Win = [NOW - 120, NOW + 120];
 
 const onMap = mapEvents.filter((e) => !e.hidden);
 
-/* стрелка сброса: возвращает окно к вечеру, с которого карта открылась */
+/* стрелка сброса: возвращает окно к «сейчас» ± два часа */
 const RST = () => (
   <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M4.6 9.4A8 8 0 1 1 5.2 15" />
@@ -112,6 +113,11 @@ export default function MapView() {
   const dateText =
     dayA === dayB
       ? `${DAYS[dayA].label}, ${DAYS[dayA].dow}`
+      : `${DAYS[dayA].label.split(' ')[0]}–${DAYS[dayB].label}, ${DAYS[dayA].short}–${DAYS[dayB].short}`;
+  /* в строке выбора дата короткая: она уже стоит крупно в шапке карты */
+  const sumDate =
+    dayA === dayB
+      ? `${DAYS[dayA].label}, ${DAYS[dayA].short}`
       : `${DAYS[dayA].label.split(' ')[0]}–${DAYS[dayB].label}, ${DAYS[dayA].short}–${DAYS[dayB].short}`;
 
   /* приход по ссылке: ?pin=<id> — карта подъезжает, окно встаёт на вечер, пин раскрыт */
@@ -217,39 +223,19 @@ export default function MapView() {
             onCalendar={() => setCal(true)}
           />
 
-          {dayCount <= 2 ? (
-            <TimeRail days={[dayA, dayB]} win={win} onWin={(a, b) => setWin([a, b])} />
-          ) : (
-            /* на трёх сутках и больше час — это два пикселя: часы убираем, дни остаются */
-            <div className="msum mline">
-              <b>
-                {dayCount} {plural(dayCount, 'сутки', 'суток', 'суток')}
-              </b>
-              <span>
-                {shown.length} {plural(shown.length, 'событие', 'события', 'событий')}
-              </span>
-              <button className="uph" onClick={() => setWin([dayA * 1440, (dayA + 1) * 1440])}>
-                уточнить часы ›
-              </button>
-              <button className="rst" aria-label="Сбросить выбор" onClick={() => setWin(OPEN)}>
-                <RST /> сброс
-              </button>
-            </div>
-          )}
-          {/* третья строка: чем кончился выбор и сброс к вечеру, с которого карта открылась */}
-          {dayCount <= 2 && (
-            <div className="msum">
-              <b>{timeText}</b>
-              <span>{durText}</span>
-              <button
-                className="rst"
-                aria-label="Сбросить выбор"
-                onClick={() => setWin(OPEN)}
-              >
-                <RST /> сброс
-              </button>
-            </div>
-          )}
+          {/* вторая полоса: что человек выбрал — дата, часы, длина, и сброс */}
+          <div className="msum">
+            <b>{sumDate}</b>
+            <span>
+              {timeText} · {durText}
+            </span>
+            <button className="rst" aria-label="Сбросить выбор" onClick={() => setWin(OPEN)}>
+              <RST /> сброс
+            </button>
+          </div>
+
+          {/* третья полоса — лента; она видна всегда, даже когда выбраны все семь суток */}
+          <TimeRail days={[dayA, dayB]} win={win} onWin={(a, b) => setWin([a, b])} />
         </div>
       </div>
 
@@ -267,7 +253,8 @@ export default function MapView() {
       )}
 
       {cal && (
-        <Sheet onClose={() => setCal(false)} closeLabel="Закрыть календарь">
+        /* лист не тянется вниз: иначе палец на колесе минут утаскивает и закрывает его */
+        <Sheet onClose={() => setCal(false)} closeLabel="Закрыть календарь" still>
           <CalendarSheet
             a={win[0]}
             b={win[1]}

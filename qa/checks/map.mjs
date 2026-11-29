@@ -207,6 +207,24 @@ export default [
     },
   },
   {
+    name: 'лента: удержание края возвращает вторые сутки',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
+      const a = await state(h.page);
+      const right = await knobPoint(h.page, 'r');
+      h.ok(!!right, 'нет правого кружка окна');
+      await h.hold(right.x, right.y, 700);
+      const b = await state(h.page);
+      /* сутки приехали с той стороны, где держали: окно стало двухдневным */
+      h.eq(b.dayB, a.dayB + 1, 'удержание правого края не добавило вторые сутки');
+      h.eq(b.span, a.span + 1440, 'удержание растянуло окно не на сутки');
+      h.eq(b.step, 360, 'на двух сутках шаг подписей не стал шестичасовым');
+      h.eq(b.slots, 48, 'на двух сутках делений не 48');
+      h.ok(b.sumS.includes('28 ч'), `в строке выбора «${b.sumS}»`);
+    },
+  },
+  {
     name: 'день: выбор дня ставит окно на сутки',
     run: async (h) => {
       await h.go('/');
@@ -233,16 +251,20 @@ export default [
       await h.page.mouse.move(Math.round(last.x + last.w / 2), y, { steps: 10 });
       await h.page.mouse.up();
       await h.sleep(900);
-      /* с трёх суток час на ленте — два пикселя: ползунок уступает место строке периода */
+      /* и на семи сутках лента остаётся: на ней уже дни, а не часы */
       const many = await h.page.evaluate(() => ({
         days: [...document.querySelectorAll('.days button.on b')].map((b) => b.textContent),
         rail: !!document.querySelector('.rail'),
-        line: document.querySelector('.mline')?.textContent ?? '',
+        scale: document.querySelector('.rail')?.dataset.scale,
+        ticks: [...document.querySelectorAll('.rtick em')].map((e) => e.textContent).join(' '),
+        sum: document.querySelector('.msum')?.textContent ?? '',
         clock: document.querySelector('.mhtime')?.textContent ?? '',
       }));
       h.eq(many.days.join(' '), '10 11 12 13 14 15 16', 'отметились не все сутки');
-      h.ok(!many.rail, 'на семи сутках остался ползунок часов');
-      h.ok(many.line.includes('7 суток'), `в строке периода «${many.line}»`);
+      h.ok(many.rail, 'на семи сутках пропала лента: она должна быть видна всегда');
+      h.eq(many.scale, 'day', 'на семи сутках лента считает часы, а не дни');
+      h.eq(many.ticks, '10 11 12 13 14 15 16', 'подписи дней на семи сутках');
+      h.ok(many.sum.includes('7 суток'), `в строке выбора «${many.sum}»`);
       h.eq(many.clock, 'весь день', 'в шапке не «весь день»');
     },
   },
@@ -325,14 +347,65 @@ export default [
       await h.click(h.page, '.caldrums .drum:last-child button', 37);
       await h.sleep(400);
       const t = await h.page.evaluate(() => [...document.querySelectorAll('.calval b')].map((b) => b.textContent));
-      h.eq(t[0], '18:37', 'колесо не выбрало минуту начала');
+      h.eq(t[0], '19:37', 'колесо не выбрало минуту начала');
       await h.click(h.page, '.calbtns .cta');
       await h.sleep(900);
       const s = await state(h.page);
-      /* часы переезжают вместе с днями: те же 18:37–23:00, но 13–14 июля */
-      h.eq(s.from, 3 * 1440 + 18 * 60 + 37, 'применённое начало окна');
-      h.eq(s.to, 4 * 1440 + 23 * 60, 'применённый конец окна');
-      h.eq(s.sumB, '18:37–23:00', 'строка выбора после календаря');
+      /* часы переезжают вместе с днями: те же 19:37–23:40, но 13–14 июля */
+      h.eq(s.from, 3 * 1440 + 19 * 60 + 37, 'применённое начало окна');
+      h.eq(s.to, 4 * 1440 + 23 * 60 + 40, 'применённый конец окна');
+      h.eq(s.sumS, '19:37–23:40 · 28 ч 3 мин', 'строка выбора после календаря');
+    },
+  },
+  {
+    name: 'календарь: месяц листается, колесо не тянет лист',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
+      await h.click(h.page, '.days button.cal');
+      await h.waitFor(() => !!document.querySelector('.calgrid'), 6000, 'календарь');
+      const mon = () => h.page.evaluate(() => document.querySelector('.calmon b')?.textContent?.trim() ?? '');
+      h.ok((await mon()).includes('июль'), 'календарь открылся не на июле');
+      /* стрелка вперёд: август, кнопка применения гаснет, есть дорога назад */
+      await h.click(h.page, '.calmon .monnav:last-child');
+      await h.sleep(300);
+      h.ok((await mon()).includes('август'), 'стрелка не перелистнула месяц');
+      const off = await h.page.evaluate(() => ({
+        cta: document.querySelector('.calbtns .cta')?.disabled,
+        back: document.querySelector('.calback')?.textContent?.trim() ?? '',
+      }));
+      h.eq(off.cta, true, 'в пустом месяце кнопка «Показать» осталась активной');
+      h.ok(off.back.includes('вернуться в июль'), `в августе нет дороги назад: «${off.back}»`);
+      await h.click(h.page, '.calback');
+      await h.sleep(300);
+      h.ok((await mon()).includes('июль'), 'вернуться в июль не вышло');
+      /* свайп по заголовку — тот же переворот, что стрелкой */
+      const box = await h.boxOf(h.page, '.calmon');
+      await h.touchSwipe(box, -120, Math.round(box.h / 2));
+      h.ok((await mon()).includes('август'), 'свайп по заголовку не перелистнул месяц');
+      await h.click(h.page, '.calback');
+      await h.sleep(300);
+      /* колесо минут: палец вниз не должен утащить и закрыть лист */
+      const d = await h.boxOf(h.page, '.caldrums .drum', 1);
+      const cdp = await h.page.context().newCDPSession(h.page);
+      const x = Math.round(d.x + d.w / 2);
+      const y = Math.round(d.y + d.h / 2);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
+      for (let i = 1; i <= 8; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + i * 7, id: 1 }] });
+        await h.sleep(30);
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach();
+      await h.sleep(600);
+      const after = await h.page.evaluate(() => ({
+        sheet: !!document.querySelector('.sheet'),
+        moved: document.querySelector('.sheet')?.style.transform ?? '',
+        time: document.querySelector('.calval.on b')?.textContent ?? '',
+      }));
+      h.ok(after.sheet, 'колесо минут закрыло календарь');
+      h.eq(after.moved, '', 'лист поехал под пальцем вместе с колесом');
+      h.ok(after.time !== '19:40', 'колесо минут не сдвинуло время');
     },
   },
   {
@@ -381,10 +454,11 @@ export default [
       await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
       await h.page.evaluate(() => document.querySelector('.rail').focus());
       const a = await state(h.page);
-      await h.page.keyboard.press('ArrowRight');
+      /* влево: у вечера есть куда ехать, вправо окно уже упёрлось в конец суток */
+      await h.page.keyboard.press('ArrowLeft');
       await h.sleep(500);
       const b = await state(h.page);
-      h.near(b.from - a.from, 60, 6, 'шаг стрелки клавиатуры');
+      h.near(a.from - b.from, 60, 6, 'шаг стрелки клавиатуры');
       h.eq(b.span, a.span, 'стрелка растянула окно');
     },
   },
@@ -394,21 +468,29 @@ export default [
       await h.go('/');
       await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
       const a = await state(h.page);
-      h.eq(a.sumB, '18:00–23:00', 'в строке выбора начало и конец');
-      h.eq(a.sumS, '5 ч', 'в строке выбора длина окна');
+      h.eq(a.sumB, '11 июля, пт', 'в строке выбора нет даты');
+      h.eq(a.sumS, '19:40–23:40 · 4 ч', 'в строке выбора часы и длина окна');
       h.ok(a.reset, 'в строке выбора нет сброса');
+      /* три полосы снизу вверх по порядку: дни, что выбрано, лента */
+      const order = await h.page.evaluate(() =>
+        [...document.querySelector('.mbottom').children]
+          .filter((el) => !el.classList.contains('mempty'))
+          .map((el) => (el.classList.contains('dwrap') ? 'days' : el.classList.contains('msum') ? 'sum' : el.classList.contains('rail') ? 'rail' : '?'))
+          .join(' '),
+      );
+      h.eq(order, 'days sum rail', 'полосы стоят не в том порядке');
       /* тянем правый край: строка должна сказать, что окно стало короче */
       const right = await knobPoint(h.page, 'r');
       h.ok(!!right, 'нет правого кружка окна');
       await dragFrom(h.page, right.x, right.y, -40);
       const b = await state(h.page);
       h.ok(b.sumS !== a.sumS, `длина в строке не поменялась: «${b.sumS}»`);
-      if (b.clock !== 'весь день') h.eq(b.sumB, b.clock, 'строка выбора разошлась с шапкой');
+      h.ok(b.sumS.startsWith(b.clock), `строка выбора разошлась с шапкой: «${b.sumS}» против «${b.clock}»`);
       await h.click(h.page, '.msum .rst');
       await h.sleep(700);
       const c = await state(h.page);
-      h.eq(c.sumB, '18:00–23:00', 'сброс вернул не тот вечер');
-      h.eq(c.sumS, '5 ч', 'сброс вернул не то окно');
+      h.eq(c.sumB, '11 июля, пт', 'сброс вернул не ту дату');
+      h.eq(c.sumS, '19:40–23:40 · 4 ч', 'сброс вернул не то окно');
       h.eq(c.header.includes('11 июля'), true, `сброс вернул не 11 июля: «${c.header}»`);
     },
   },
@@ -424,8 +506,21 @@ export default [
       });
       h.ok(width.sw <= width.cw + 1, `лента шире экрана: ${width.sw} против ${width.cw}`);
       const box = await h.boxOf(h.page, '.rail');
-      /* свайп по подписям часов: двигать тут нечего, окно должно стоять */
-      await h.touchSwipe(box, -200, 34);
+      /* свайп по пустой части ленты, подальше от кружков: двигать тут нечего */
+      const cdp = await h.page.context().newCDPSession(h.page);
+      const y = Math.round(box.y + 34);
+      const x = Math.round(box.x + 46);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] });
+      for (let i = 1; i <= 8; i++) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: Math.round(x + i * 10), y, id: 1 }],
+        });
+        await h.sleep(20);
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach();
+      await h.sleep(500);
       const b = await state(h.page);
       h.eq(b.from, a.from, 'свайп по ленте утащил окно');
       h.eq(b.to, a.to, 'свайп по ленте утащил окно');
