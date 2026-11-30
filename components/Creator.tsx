@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import Shell from './Shell';
-import { asset } from '@/lib/data';
+import Qr from './Qr';
 import { saveCreated, useCopy } from '@/lib/client';
 
 const LINK = 'event.photos/s/mk7f2q';
@@ -341,7 +341,7 @@ export default function Creator() {
               </div>
 
               <div className="qbox">
-                <img src={asset('/img/qr.png')} width={132} height={132} alt="QR вечера" />
+                <Qr href="/e/demo/?id=mk7f2q" size={132} />
                 <div className="code">
                   код вечера <b>6391</b>
                 </div>

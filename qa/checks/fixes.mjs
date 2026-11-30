@@ -317,6 +317,34 @@ export default [
     },
   },
   {
+    /* Один файл QR на все вечера уже был: в нём лежал чужой адрес. Теперь код рисуется
+       из ссылки этого вечера, а data-url показывает, куда он ведёт. */
+    name: 'QR: у каждого вечера свой адрес',
+    run: async (h) => {
+      const qrOf = async (id) => {
+        await h.go(`/e/${id}/`);
+        await h.waitFor(() => !!document.querySelector('.ehead .qr'), 20000, 'кнопка QR');
+        await h.click(h.page, '.ehead .qr');
+        await h.waitFor(() => !!document.querySelector('.sheet .qrw img[data-url]'), 15000, 'QR в листе');
+        const img = await h.page.$eval('.sheet .qrw img', (el) => ({
+          url: el.getAttribute('data-url') ?? '',
+          src: el.getAttribute('src') ?? '',
+          w: el.getBoundingClientRect().width,
+        }));
+        await h.page.keyboard.press('Escape');
+        await h.sleep(300);
+        return img;
+      };
+      const a = await qrOf('7kd2qf9xm');
+      const b = await qrOf('jazz-sol');
+      h.ok(a.url.includes('/e/7kd2qf9xm/'), `QR первого вечера ведёт в ${a.url}`);
+      h.ok(b.url.includes('/e/jazz-sol/'), `QR второго вечера ведёт в ${b.url}`);
+      h.ok(a.url !== b.url, 'у двух вечеров одинаковый адрес в QR');
+      h.ok(a.src.startsWith('data:image/png'), 'QR — не готовый PNG');
+      h.near(a.w, 168, 2, 'ширина QR в листе');
+    },
+  },
+  {
     name: 'цифры: гостевые кадры кабинета и вечера согласны',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');

@@ -3,12 +3,12 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Lightbox from './Lightbox';
+import Qr from './Qr';
 import PreEvent from './PreEvent';
 import Shell from './Shell';
 import EventSections from './EventSections';
 import {
   DAYS,
-  asset,
   clockMinutes,
   eventFor,
   frames,
@@ -30,6 +30,8 @@ export default function EventView({ id }: { id: string }) {
   /* лайтбокс листает кадры своей секции: рядом с кадром именно то, что гость видел */
   const [lb, setLb] = useState<{ sec: number; at: number } | null>(null);
   const [sheet, setSheet] = useState(false);
+  /* PNG того же QR: кнопка «Скачать» не должна вести в чужой файл */
+  const [qrPng, setQrPng] = useState<string | null>(null);
   /* кадры, которые гость правда залил: лежат в IndexedDB, а не в памяти вкладки */
   const [uploads, setUploads] = useState<Photo[]>([]);
   const box = useRef<HTMLDivElement | null>(null);
@@ -249,14 +251,14 @@ export default function EventView({ id }: { id: string }) {
             <div className="grab" />
             <div className="st">Ссылка и QR</div>
             <div className="qrw">
-              <img src={asset('/img/qr.png')} width={168} height={168} alt="QR вечера" />
+              <Qr href={`/e/${event.id}/`} size={168} onReady={setQrPng} />
             </div>
             <div className="lnk">event.photos/s/{event.id}</div>
             <div className="row2">
               <button className="primary" onClick={() => copy(`https://event.photos/s/${event.id}`)}>
                 {copied ? 'Скопировано ✓' : 'Скопировать'}
               </button>
-              <a className="ghost2" href={asset('/img/qr.png')} download="vecher-qr.png">
+              <a className="ghost2" href={qrPng ?? '#'} download="vecher-qr.png">
                 Скачать QR
               </a>
             </div>

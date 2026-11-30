@@ -1,13 +1,10 @@
 export const BASE = process.env.NEXT_PUBLIC_BASE_PATH || '';
 export const asset = (path: string) => `${BASE}${path}`;
 
-export const plural = (n: number, one: string, few: string, many: string) => {
-  const m10 = n % 10;
-  const m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return one;
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
-  return many;
-};
+const RU = new Intl.PluralRules('ru');
+/** Склонения считает Intl: свой разбор десятков путался на 11 и 21. */
+export const plural = (n: number, one: string, few: string, many: string) =>
+  RU.select(n) === 'one' ? one : RU.select(n) === 'few' ? few : many;
 
 export const frames = (n: number) => `${n} ${plural(n, 'кадр', 'кадра', 'кадров')}`;
 export const evenings = (n: number) => `${n} ${plural(n, 'вечер', 'вечера', 'вечеров')}`;

@@ -11,8 +11,10 @@
     "qa:motion": "node qa/motion.mjs"
   },
   "dependencies": {
+    "idb-keyval": "^6.2.2",
     "maplibre-gl": "^6.19.0",
     "next": "latest",
+    "qrcode.react": "^4.2.0",
     "react": "latest",
     "react-dom": "latest",
     "supercluster": "^9.1.0"

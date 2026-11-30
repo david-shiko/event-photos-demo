@@ -1,7 +1,7 @@
 'use client';
 
 import Back from './Nav';
-import { asset } from '@/lib/data';
+import Qr from './Qr';
 import { useCopy } from '@/lib/client';
 
 /** Экран вечера, у которого ещё нет кадров: черновик, оплаченный вечер до съёмки, пустой пул. */
@@ -59,7 +59,7 @@ export default function PreEvent({
               </button>
             </div>
             <div className="preq">
-              <img src={asset('/img/qr.png')} width={132} height={132} alt="QR вечера" />
+              <Qr href={`/e/${shareId}/`} size={132} />
             </div>
           </>
         )}
