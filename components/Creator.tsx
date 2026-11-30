@@ -2,13 +2,12 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Shell from './Shell';
 import Qr from './Qr';
 import { saveCreated, useCopy } from '@/lib/client';
 
 const LINK = 'event.photos/s/mk7f2q';
-const PRICE = 690;
 const DOW = ['четверг', 'пятница', 'суббота', 'воскресенье', 'понедельник', 'вторник', 'среда'];
 const STORE = { '90': '90 дней', '365': '1 год', inf: 'бессрочно' } as const;
 type Store = keyof typeof STORE;
@@ -17,8 +16,7 @@ type Field = 'title' | 'venue' | 'date' | 'time';
 
 export default function Creator() {
   const router = useRouter();
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [paying, setPaying] = useState(false);
+  const [step, setStep] = useState<1 | 2>(1);
   /* настройки вечера: то, что раньше было строчками-утверждениями */
   const [guests, setGuests] = useState(true);
   const [video, setVideo] = useState(true);
@@ -27,14 +25,12 @@ export default function Creator() {
   /* по умолчанию вечер живёт по ссылке: карта — выбор, а не данность */
   const [vis, setVis] = useState<'link' | 'map'>('link');
   const [store, setStore] = useState<Store>('90');
-  const [card, setCard] = useState<'sbp' | 'card'>('sbp');
   const [f, setF] = useState<Record<Field, string>>({
     title: 'Свадьба Маши и Кости',
     venue: 'Лофт «Красный Октябрь»',
     date: '12 декабря, суббота',
     time: '19:00–02:00',
   });
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { done, copy } = useCopy();
   /* точка с карты: держали палец там — вечер встанет туда же */
   const [at, setAt] = useState<{ lat: number; lng: number } | null>(null);
@@ -53,30 +49,19 @@ export default function Creator() {
     }));
   }, []);
 
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
-
-  const pay = () => {
-    setPaying(true);
-    timer.current = setTimeout(() => {
-      saveCreated({
-        id: 'mk7f2q',
-        code: '6391',
-        title: f.title,
-        venue: f.venue,
-        when: f.date,
-        cover: '/img/p4.jpg',
-        window: f.time,
-        onMap: vis === 'map',
-        ...(at ?? {}),
-      });
-      setPaying(false);
-      setStep(3);
-    }, 1500);
+  const create = () => {
+    saveCreated({
+      id: 'mk7f2q',
+      code: '6391',
+      title: f.title,
+      venue: f.venue,
+      when: f.date,
+      cover: '/img/p4.jpg',
+      window: f.time,
+      onMap: vis === 'map',
+      ...(at ?? {}),
+    });
+    setStep(2);
   };
 
   const note =
@@ -84,11 +69,6 @@ export default function Creator() {
       <>
         <b>Четыре поля.</b> Вечер заводится за минуту — до него, а не после. Гости получают ссылку
         ещё за столом.
-      </>
-    ) : step === 2 ? (
-      <>
-        <b>Один платёж, без подписки.</b> 690 ₽ за вечер. Окупается одним гостем, который заберёт
-        40 кадров и приведёт следующую пару.
       </>
     ) : (
       <>
@@ -100,8 +80,8 @@ export default function Creator() {
   return (
     <Shell
       active="Новый вечер"
-      title={step === 3 ? 'Вечер создан' : 'Новый вечер'}
-      caption="Вечер начинается до первого кадра: четыре поля, 690 ₽, ссылка с QR — и гости уже знают, куда нести свои."
+      title={step === 2 ? 'Вечер создан' : 'Новый вечер'}
+      caption="Вечер начинается до первого кадра: четыре поля, ссылка с QR — и гости уже знают, куда нести свои."
       note={note}
     >
       <div className="top">
@@ -109,17 +89,13 @@ export default function Creator() {
           <button className="rb" onClick={() => router.back()} aria-label="Назад">
             ‹
           </button>
-        ) : step === 2 ? (
-          <button className="rb" onClick={() => !paying && setStep(1)}>
-            ‹
-          </button>
         ) : (
           <Link className="rb" href="/photographer/" aria-label="В кабинет">
             ‹
           </Link>
         )}
-        <span className="ttl">{step === 3 ? 'Готово' : step === 2 ? 'Оплата' : 'Новый вечер'}</span>
-        <span className="act">{step === 3 ? '6391' : `шаг ${step} из 2`}</span>
+        <span className="ttl">{step === 2 ? 'Готово' : 'Новый вечер'}</span>
+        <span className="act">{step === 2 ? '6391' : 'демо'}</span>
       </div>
 
       <div className="nv">
@@ -214,7 +190,7 @@ export default function Creator() {
                 </span>
                 <span className="tx">
                   <b>Гости скачивают оригиналы</b>
-                  <span>без вотермарки и без доплаты</span>
+                  <span>в полном размере, без вотермарки</span>
                 </span>
               </button>
 
@@ -247,88 +223,15 @@ export default function Creator() {
             </div>
 
             <div className="ufoot">
-              <button className="cta" onClick={() => setStep(2)}>
-                К оплате · {PRICE} ₽
+              <button className="cta" onClick={create}>
+                Создать вечер
               </button>
-              <div className="sum">один вечер, без подписки</div>
+              <div className="sum">ссылка и QR — сразу после создания</div>
             </div>
           </>
         )}
 
         {step === 2 && (
-          <>
-            <div className="pad">
-              <div className="sum2">
-                <div className="n">{PRICE} ₽</div>
-                <div className="d">
-                  {f.title}
-                  <br />
-                  {f.venue} · {f.date}
-                </div>
-              </div>
-
-              <div className="flb" style={{ marginTop: 18 }}>
-                Чем платим
-              </div>
-              <button className={`pm ${card === 'sbp' ? 'on' : ''}`} onClick={() => setCard('sbp')}>
-                <span className="ic">СБП</span>
-                <span className="tx">
-                  <b>По QR через банк</b>
-                  <span>без комиссии</span>
-                </span>
-                <span className="rd" />
-              </button>
-              <button className={`pm ${card === 'card' ? 'on' : ''}`} onClick={() => setCard('card')}>
-                <span className="ic">•••• 1180</span>
-                <span className="tx">
-                  <b>Карта 4276</b>
-                  <span>сохранить для следующих вечеров</span>
-                </span>
-                <span className="rd" />
-              </button>
-
-              <div className="tips" style={{ marginTop: 16 }}>
-                <div className="tr">
-                  <span>Хранение</span>
-                  <b>{STORE[store]}</b>
-                </div>
-                <div className="tr">
-                  <span>Кто видит</span>
-                  <b>{vis === 'map' ? 'на карте города' : 'только по ссылке'}</b>
-                </div>
-                <div className="tr">
-                  <span>Место</span>
-                  <b>до 40 ГБ</b>
-                </div>
-                <div className="tr">
-                  <span>Видео</span>
-                  <b>{video ? '1080p, до 2 минут' : 'выключено'}</b>
-                </div>
-                <div className="tr">
-                  <span>Гости</span>
-                  <b>заливают без аккаунта</b>
-                </div>
-                <div className="tr">
-                  <span>Отчёт</span>
-                  <b>охват и скачивания</b>
-                </div>
-              </div>
-
-              <div className="fine">
-                Чек придёт на почту. Вернём деньги, если вечер не состоялся — до 90 дней.
-              </div>
-            </div>
-
-            <div className="ufoot">
-              <button className="cta" onClick={pay} disabled={paying}>
-                {paying ? 'Оплачиваем…' : `Оплатить ${PRICE} ₽`}
-              </button>
-              <div className="sum">демо: платёж ненастоящий, деньги не списываются</div>
-            </div>
-          </>
-        )}
-
-        {step === 3 && (
           <>
             <div className="pad">
               <div className="okc">✓</div>
@@ -337,7 +240,9 @@ export default function Creator() {
                 <div className="d">
                   {f.venue} · {f.date} · {f.time}
                 </div>
-                <div className="p">{PRICE} ₽ оплачено · ссылка живёт 90 дней</div>
+                <div className="p">
+                  храним {STORE[store]} · {vis === 'map' ? 'на карте города' : 'только по ссылке'}
+                </div>
               </div>
 
               <div className="qbox">

@@ -21,7 +21,6 @@ export default function Page() {
       ['кадров в вечерах', String(cabinetTotals.frames)],
       ['скачали файлов', String(cabinetTotals.downloads)],
       ['кадров принесли гости', String(cabinetTotals.guests)],
-      ['оплачено за месяц, ₽', String(cabinet.paid)],
     ];
     const csv = '\ufeff' + rows.map((r) => r.join(';')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -62,8 +61,8 @@ export default function Page() {
 
         <div className="nums">
           <div className="c">
-            <div className="v">{cabinet.paid} ₽</div>
-            <div className="k">оплачено</div>
+            <div className="v">{cabinetTotals.guests}</div>
+            <div className="k">кадров от гостей</div>
           </div>
           <div className="c">
             <div className="v">{cabinet.shot}</div>
@@ -112,7 +111,6 @@ export default function Page() {
               <span>
                 смотрели <b>0</b>
               </span>
-              <span className="money">690 ₽ оплачено</span>
             </div>
           </Link>
         ))}
@@ -137,15 +135,15 @@ export default function Page() {
               <span>
                 скачали <b>{e.downloads}</b>
               </span>
-              <span className="money">{e.money}</span>
+              {e.note && <span className="note">{e.note}</span>}
             </div>
           </Link>
         ))}
 
-        <div className="pay">
-          <div className="t">Новый вечер — 690 ₽</div>
+        <div className="new">
+          <div className="t">Новый вечер</div>
           <div className="d">
-            До 40 ГБ, 90 дней, видео 1080p, отчёт охвата. Первый вечер в сервисе бесплатно.
+            До 40 ГБ, 90 дней, видео 1080p, отчёт охвата. Гости заливают по ссылке, без аккаунта.
           </div>
           <div className="b">
             <Link className="p" href="/new/">

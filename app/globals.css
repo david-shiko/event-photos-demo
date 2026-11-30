@@ -374,14 +374,14 @@ button { font-family: inherit; }
   border-top: 1px solid var(--soft); font-size: 10.5px; color: #3f3d38;
 }
 .cab .ev .r2 span b { font-weight: 650; font-variant-numeric: tabular-nums; }
-.cab .ev .money { margin-left: auto; color: var(--mut); }
-.cab .pay { margin: 14px 16px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 13px; }
-.cab .pay .t { font-size: 12.5px; font-weight: 650; }
-.cab .pay .d { font-size: 11px; color: var(--mut); margin-top: 3px; line-height: 1.45; }
-.cab .pay .b { display: flex; gap: 8px; margin-top: 11px; }
-.cab .pay .b > * {
+.cab .ev .note { margin-left: auto; color: var(--mut); }
+.cab .new { margin: 14px 16px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 13px; }
+.cab .new .t { font-size: 12.5px; font-weight: 650; }
+.cab .new .d { font-size: 11px; color: var(--mut); margin-top: 3px; line-height: 1.45; }
+.cab .new .b { display: flex; gap: 8px; margin-top: 11px; }
+.cab .new .b > * {
   flex: 1; height: 36px; border-radius: 10px; border: 0; font-size: 12px; font-weight: 650;
   display: flex; align-items: center; justify-content: center; cursor: pointer; font-family: inherit;
 }
-.cab .pay .b .p { background: var(--ink); color: #fff; }
-.cab .pay .b .s { background: var(--soft); color: #26282c; }
+.cab .new .b .p { background: var(--ink); color: #fff; }
+.cab .new .b .s { background: var(--soft); color: #26282c; }

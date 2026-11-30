@@ -685,7 +685,6 @@ export function eventFor(id: string): Ev {
 export const cabinet = {
   name: 'Аня Смирнова',
   month: 'ноябрь',
-  paid: 1380,
   shot: 252,
   downloaded: 88,
   events: [
@@ -698,7 +697,7 @@ export const cabinet = {
       sources: 24,
       views: 214,
       downloads: 61,
-      money: '690 ₽ оплачено',
+      note: '',
       img: asset('/img/vp2.jpg'),
     },
     {
@@ -710,7 +709,7 @@ export const cabinet = {
       sources: 11,
       views: 95,
       downloads: 27,
-      money: '690 ₽ оплачено',
+      note: '',
       img: asset('/img/vl3.jpg'),
     },
     {
@@ -722,7 +721,7 @@ export const cabinet = {
       sources: 0,
       views: 0,
       downloads: 0,
-      money: 'ссылка ещё не создана',
+      note: 'ссылка ещё не создана',
       img: asset('/img/p4.jpg'),
     },
   ],

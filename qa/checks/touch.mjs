@@ -598,15 +598,17 @@ export default [
       h.eq(s.store, '90 дней', 'хранение по умолчанию');
       h.ok(/Вход по коду/.test(s.pressed.join('|')) === false, 'вход по коду включён по умолчанию');
 
-      /* выбор доезжает до оплаты: цифры на шаге 2 те же */
+      /* выбор доезжает до созданного вечера: на «Готово» те же слова */
       await h.click(h.page, '.segm button', 1);
       await h.click(h.page, '.segm button', 3);
       await sleep(300);
       await h.click(h.page, '.cta');
-      await h.waitFor(() => /Оплатить/.test(document.body.innerText), 8000, 'шаг 2');
-      const pay = await h.page.evaluate(() => document.querySelector('.sheet, .nv')?.innerText ?? document.body.innerText);
-      h.ok(/1 год/.test(pay), 'выбранное хранение не доехало до оплаты');
-      h.ok(/на карте города/.test(pay), 'выбранная видимость не доехала до оплаты');
+      await h.waitFor(() => !!document.querySelector('.okc'), 10000, 'экран «Готово»');
+      const made = await h.page.evaluate(() => document.querySelector('.nv .done')?.innerText ?? '');
+      h.ok(/1 год/.test(made), `выбранное хранение не доехало до созданного вечера: ${made}`);
+      h.ok(/на карте города/.test(made), `выбранная видимость не доехала до созданного вечера: ${made}`);
+      const saved = await h.page.evaluate(() => localStorage.getItem('ep.created') ?? '');
+      h.ok(/"onMap":true/.test(saved), `вечер сохранён без карты: ${saved}`);
     },
   },
   {

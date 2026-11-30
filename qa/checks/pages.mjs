@@ -89,16 +89,40 @@ export default [
     },
   },
   {
-    name: 'оплата: демо-вечер создаётся',
+    name: 'создание: демо-вечер создаётся без оплаты',
     run: async (h) => {
       await h.go('/new');
       await h.waitFor(() => document.querySelectorAll('.cta').length > 0, 15000, 'шаг 1');
       await h.click(h.page, '.cta');
-      await h.waitFor(() => /Оплатить/.test(document.body.innerText), 8000, 'шаг 2 «Оплата»');
-      await h.click(h.page, '.cta');
       await h.waitFor(() => !!document.querySelector('.okc'), 10000, 'экран «Готово»');
-      const created = await h.page.evaluate(() => localStorage.getItem('ep.created'));
-      h.ok(!!created, 'в localStorage нет созданного вечера');
+      const s = await h.page.evaluate(() => ({
+        text: document.body.innerText.replace(/\s+/g, ' '),
+        created: localStorage.getItem('ep.created'),
+      }));
+      h.ok(!!s.created, 'в localStorage нет созданного вечера');
+      h.ok(!/Оплатить|оплат|₽/.test(s.text), `на экране создания снова деньги: ${s.text.slice(0, 160)}`);
+      h.ok(/храним 90 дней/.test(s.text), `выбранное хранение не доехало до «Готово»: ${s.text.slice(0, 160)}`);
+    },
+  },
+  {
+    name: 'цена: нигде не просят денег',
+    run: async (h) => {
+      /* бесплатно — значит на всех экранах ни цены, ни шага оплаты, ни суммы за месяц */
+      for (const p of ['/', '/new/', '/photographer/', '/e/7kd2qf9xm/', '/u/']) {
+        await h.go(p);
+        await h.waitFor(
+          () => document.body.innerText.replace(/\s+/g, ' ').length > 120,
+          20000,
+          `текст ${p}`,
+        );
+        await h.sleep(400);
+        const t = await h.page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
+        h.ok(!/₽/.test(t), `${p}: цена в рублях — «${(t.match(/.{0,40}₽.{0,40}/) ?? [''])[0]}»`);
+        h.ok(
+          !/оплат|платёж|подписк/i.test(t),
+          `${p}: оплата — «${(t.match(/.{0,40}(оплат|платёж|подписк).{0,40}/i) ?? [''])[0]}»`,
+        );
+      }
     },
   },
   {
@@ -205,7 +229,7 @@ export default [
         ),
       );
       await h.go('/photographer/');
-      await h.waitFor(() => !!document.querySelector('.cab .pay'), 15000, 'кабинет');
+      await h.waitFor(() => !!document.querySelector('.cab .new'), 15000, 'кабинет');
       const before = await h.page.evaluate(() => {
         const c = document.querySelector('.cab');
         return {
@@ -222,11 +246,11 @@ export default [
       const after = await h.page.evaluate(() => {
         const c = document.querySelector('.cab');
         const cr = c.getBoundingClientRect();
-        const pay = document.querySelector('.cab .pay').getBoundingClientRect();
-        return { top: Math.round(c.scrollTop), payBottom: Math.round(pay.bottom), cabBottom: Math.round(cr.bottom) };
+        const plate = document.querySelector('.cab .new').getBoundingClientRect();
+        return { top: Math.round(c.scrollTop), plate: Math.round(plate.bottom), bottom: Math.round(cr.bottom) };
       });
       h.ok(after.top > 0, 'колесо не прокрутило кабинет');
-      h.ok(after.payBottom <= after.cabBottom + 1, `плашка «Новый вечер» осталась под краем: ${after.payBottom} > ${after.cabBottom}`);
+      h.ok(after.plate <= after.bottom + 1, `плашка «Новый вечер» осталась под краем: ${after.plate} > ${after.bottom}`);
       await clearGuest(h);
     },
   },
