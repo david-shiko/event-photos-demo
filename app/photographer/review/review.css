@@ -12,7 +12,7 @@
   font: inherit; color: inherit; cursor: pointer;
 }
 .rwho:active { background: #fdfbf6; }
-.rwho .hd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 4px; }
+.rwho .hd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding-right: 18px; }
 /* имя не сжимается: если не влезает вместе со статусом и счётом, строка переносится */
 .rwho .hd b {
   flex: 0 0 auto; max-width: 100%; font-size: 13px; font-weight: 650; letter-spacing: -0.012em;
@@ -23,7 +23,7 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
 }
 .rwho .hd .mt {
-  margin-left: auto; padding-right: 14px; font-size: 10.5px; color: var(--mut);
+  flex: 0 0 auto; font-size: 10.5px; color: var(--mut);
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .rwho .hd .mt i { font-style: normal; color: #c9c4b9; }
