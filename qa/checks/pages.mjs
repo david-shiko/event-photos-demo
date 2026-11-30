@@ -136,6 +136,101 @@ export default [
     },
   },
   {
+    name: 'загрузка: под рамкой свои кадры, дальше весь вечер',
+    run: async (h) => {
+      await h.go('/u/?e=7kd2qf9xm');
+      await clearGuest(h);
+      await h.go('/u/?e=7kd2qf9xm');
+      await h.waitFor(() => !!document.querySelector('.gal .t'), 15000, 'галерея под рамкой');
+      const before = await h.page.evaluate(() => {
+        const init = document.querySelector('.uinit');
+        return {
+          steps: document.querySelectorAll('.steps').length,
+          heads: [...document.querySelectorAll('.gsec b')].map((b) => b.textContent.trim()),
+          tiles: document.querySelectorAll('.gal .t').length,
+          foot: (document.querySelector('.gfoot')?.textContent ?? '').trim(),
+          words: (document.querySelector('.upl').innerText.match(/[\p{L}\p{N}]+/gu) ?? []).length,
+          tail: Math.round(init.getBoundingClientRect().bottom - init.lastElementChild.getBoundingClientRect().bottom),
+        };
+      });
+      h.eq(before.steps, 0, 'под рамкой остались шаги «как это работает»');
+      h.eq(before.heads.join('|'), 'В вечере уже 168 кадров', 'заголовок галереи');
+      h.eq(before.tiles, 12, 'в галерее не двенадцать кадров');
+      h.ok(!!before.foot, 'под галереей нет подписи');
+      h.ok(before.words < 45, `на экране ${before.words} слов — текст снова разросся`);
+      h.ok(before.tail < 80, `под контентом пусто ${before.tail} px`);
+
+      /* залили два файла: они идут первыми, дальше — весь вечер */
+      await h.page.locator('input[type=file]').setInputFiles(['public/img/p1.jpg', 'public/img/p3.jpg']);
+      await h.waitFor(() => !!document.querySelector('.pickline .go'), 8000, 'кнопка «Загрузить»');
+      await h.click(h.page, '.pickline .go');
+      await h.waitFor(
+        () => /готово/.test(document.querySelector('.pickline')?.innerText ?? ''),
+        30000,
+        'загрузка завершилась',
+      );
+      await h.go('/u/?e=7kd2qf9xm');
+      await h.waitFor(
+        () => [...document.querySelectorAll('.gsec b')].some((b) => /принесли/.test(b.textContent ?? '')),
+        15000,
+        'свои кадры в галерее',
+      );
+      const after = await h.page.evaluate(() => ({
+        heads: [...document.querySelectorAll('.gsec b')].map((b) => b.textContent.trim()),
+        first: [...document.querySelectorAll('.gal .t')].slice(0, 2).map((e) =>
+          getComputedStyle(e).backgroundImage.startsWith('url("blob:'),
+        ),
+        tiles: document.querySelectorAll('.gal .t').length,
+      }));
+      h.eq(after.heads[0], 'Вы уже принесли · 2 кадра', 'свои кадры не подписаны');
+      h.ok(/^Весь вечер/.test(after.heads[1] ?? ''), `нет границы с кадрами вечера: ${after.heads.join(' | ')}`);
+      h.ok(after.first.length === 2 && after.first.every(Boolean), 'свои кадры не из хранилища');
+      h.eq(after.tiles, 12, 'свои кадры не встали в общую сетку');
+      await clearGuest(h);
+    },
+  },
+  {
+    name: 'кабинет: прокручивается до плашки «Новый вечер»',
+    run: async (h) => {
+      /* созданный вечер добавляет карточку: контент перестаёт влезать в экран,
+         и без прокрутки нижняя плашка просто недоступна */
+      await h.go('/u/');
+      await clearGuest(h);
+      await h.page.evaluate(() =>
+        localStorage.setItem(
+          'ep.created',
+          JSON.stringify([
+            { id: 'mk7f2q', code: 'K7-42-19', title: 'Юбилей Пети', venue: 'Крыша на Пресне', when: '13 июля, 19:00–23:00', onMap: false },
+          ]),
+        ),
+      );
+      await h.go('/photographer/');
+      await h.waitFor(() => !!document.querySelector('.cab .pay'), 15000, 'кабинет');
+      const before = await h.page.evaluate(() => {
+        const c = document.querySelector('.cab');
+        return {
+          over: c.scrollHeight - c.clientHeight,
+          overflow: getComputedStyle(c).overflowY,
+        };
+      });
+      h.ok(before.over > 20, `кабинет не переполнен: ${before.over} px — проверять нечего`);
+      h.ok(/auto|scroll/.test(before.overflow), `колонка кабинета не прокручивается: overflow ${before.overflow}`);
+      const box = await h.boxOf(h.page, '.cab');
+      await h.page.mouse.move(Math.round(box.x + box.w / 2), Math.round(box.y + box.h / 2));
+      await h.page.mouse.wheel(0, 700);
+      await h.sleep(700);
+      const after = await h.page.evaluate(() => {
+        const c = document.querySelector('.cab');
+        const cr = c.getBoundingClientRect();
+        const pay = document.querySelector('.cab .pay').getBoundingClientRect();
+        return { top: Math.round(c.scrollTop), payBottom: Math.round(pay.bottom), cabBottom: Math.round(cr.bottom) };
+      });
+      h.ok(after.top > 0, 'колесо не прокрутило кабинет');
+      h.ok(after.payBottom <= after.cabBottom + 1, `плашка «Новый вечер» осталась под краем: ${after.payBottom} > ${after.cabBottom}`);
+      await clearGuest(h);
+    },
+  },
+  {
     name: 'вечер: сумма моментов равна счётчику',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');

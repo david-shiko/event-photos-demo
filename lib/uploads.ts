@@ -12,6 +12,8 @@ export type StoredUpload = {
   type: string;
   size: number;
   addedAt: number;
+  /** время самого файла: по нему кадры идут в галерее, а не по порядку заливки */
+  takenAt?: number;
   blob: Blob;
 };
 
@@ -22,7 +24,16 @@ export async function saveUpload(eventId: string, file: File): Promise<string> {
   const id = `${eventId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   await set(
     id,
-    { id, eventId, name: file.name, type: file.type, size: file.size, addedAt: Date.now(), blob: file } satisfies StoredUpload,
+    {
+      id,
+      eventId,
+      name: file.name,
+      type: file.type,
+      size: file.size,
+      addedAt: Date.now(),
+      takenAt: file.lastModified || undefined,
+      blob: file,
+    } satisfies StoredUpload,
     store,
   );
   return id;
@@ -38,7 +49,8 @@ export async function readUploads(eventId: string): Promise<StoredUpload[]> {
   return all
     .map(([, row]) => row)
     .filter((row) => row.eventId === eventId)
-    .sort((a, b) => a.addedAt - b.addedAt);
+    /* порядок — по времени кадра: у старых записей времени файла нет, берём заливку */
+    .sort((a, b) => (a.takenAt ?? a.addedAt) - (b.takenAt ?? b.addedAt));
 }
 
 export async function clearUploads(eventId: string): Promise<void> {

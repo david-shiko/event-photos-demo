@@ -309,19 +309,28 @@ button { font-family: inherit; }
 }
 .ufoot { flex: none; padding: 12px 14px 16px; border-top: 1px solid var(--line); margin-top: auto; }
 .ufoot .sum { font-size: 11.5px; color: var(--mut); text-align: center; margin-top: 8px; }
-.upl .steps { margin: 16px 14px 0; }
-.upl .steps .row2 { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--soft); }
-.upl .steps .row2:last-child { border-bottom: 0; }
-.upl .steps i {
-  width: 19px; height: 19px; border-radius: 50%; background: var(--chip); flex: none;
-  display: flex; align-items: center; justify-content: center; font-style: normal;
-  font-size: 10px; font-weight: 700; color: #4a473f; margin-top: 1px;
+/* Начало экрана: рамка выбора и галерея под ней прокручиваются вместе,
+   иначе на коротком экране кадры уезжают за край без всякой прокрутки. */
+.upl .uinit { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 12px; }
+
+/* что уже есть в вечере: свои кадры сверху, иначе — последние кадры по времени */
+.upl .gsec { display: flex; align-items: baseline; gap: 8px; margin: 16px 14px 8px; }
+/* тот же заголовок внутри сетки: он и есть граница «свои → весь вечер» */
+.upl .gal .gsec { grid-column: 1 / -1; margin: 12px 0 2px; }
+.upl .gsec.in a { margin-left: auto; }
+.upl .gsec b { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: #8d8a83; font-weight: 650; }
+.upl .gsec a { margin-left: auto; font-size: 10.5px; color: var(--mut); white-space: nowrap; }
+.upl .gal { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0 14px; }
+.upl .gal .t {
+  aspect-ratio: 1; border-radius: 8px; background-size: cover; background-position: center;
+  background-color: #e6e1d6; display: flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 11px;
 }
-.upl .steps .t2 { font-size: 12px; font-weight: 600; }
-.upl .steps .d2 { font-size: 10.5px; color: var(--mut); margin-top: 1px; line-height: 1.4; }
+.upl .gal .t.v { background: #2a2622; }
+.upl .gfoot { margin: 10px 14px 0; font-size: 10.5px; color: var(--mut); line-height: 1.4; }
 
 /* ---------- кабинет ---------- */
-.cab { flex: 1; overflow: hidden; background: #f7f4ee; }
+.cab { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 22px; background: #f7f4ee; }
 .cab .hi { padding: 16px 16px 0; }
 .cab .hi .n { font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
 .cab .hi .m { font-size: 11.5px; color: var(--mut); margin-top: 4px; }

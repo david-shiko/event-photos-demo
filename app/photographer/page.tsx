@@ -157,7 +157,6 @@ export default function Page() {
           </div>
         </div>
 
-        <div style={{ height: 52 }} />
       </div>
 
       {report && (

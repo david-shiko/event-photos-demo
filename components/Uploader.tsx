@@ -1,12 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Shell from './Shell';
 import Back from './Nav';
-import { mapEvents, plural } from '@/lib/data';
+import { eventFor, frames, mapEvents, plural } from '@/lib/data';
 import { markUploaded } from '@/lib/client';
-import { removeUpload, saveUpload } from '@/lib/uploads';
+import { readUploads, removeUpload, saveUpload } from '@/lib/uploads';
+
+/* Галерея под рамкой выбора: сначала то, что человек уже принёс сюда, иначе —
+   последние кадры вечера. Порядок один — по времени кадра, не по лайкам. */
+const SHOW = 12;
+const sample = mapEvents.find((e) => e.featured) ?? mapEvents[0];
 
 /* Один источник: системный выбор файлов. На телефоне он открывает галерею,
    на компьютере — обычный диалог; отдельного «с телефона / с компьютера» нет. */
@@ -37,6 +42,9 @@ export default function Uploader() {
   const [state, setState] = useState<Record<string, St>>({});
   const [running, setRunning] = useState(false);
   const [err, setErr] = useState('');
+  /* свои кадры этого вечера: имена и картинки из IndexedDB, свежие первыми */
+  const [mine, setMine] = useState<{ id: string; url: string; video: boolean }[]>([]);
+  const [round, setRound] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const urls = useRef<string[]>([]);
   /* отменённые файлы: очередь их пропускает, а уже записанный в базу — удаляет */
@@ -46,7 +54,14 @@ export default function Uploader() {
 
   const done = items.length > 0 && items.every((f) => state[f.id] === 'done');
   const bytes = items.reduce((s, f) => s + f.bytes, 0);
-  const left = items.filter((f) => state[f.id] !== 'done').length;
+
+  /* вечер экрана: из ссылки ?e=…, а без неё — тот, что в демо открыт первым */
+  const view = useMemo(() => eventFor(ev?.id ?? sample.id), [ev]);
+  /* последние кадры вечера по времени: свежие первыми, как и свои */
+  const last = useMemo(() => [...view.photos].slice(-SHOW).reverse(), [view]);
+  /* свои кадры — первым рядом, остальное добиваем кадрами вечера: сетка без дыр */
+  const own = mine.slice(0, 3);
+  const rest = last.slice(0, Math.max(0, SHOW - own.length));
 
   useEffect(
     () => () => {
@@ -65,6 +80,29 @@ export default function Uploader() {
     /* гость залил кадр — время съёмки запоминаем за вечером, а не за экраном */
     if (done) markUploaded(ev?.id ?? 'demo', '21:40');
   }, [done, ev]);
+
+  /* что уже принесли в этот вечер: читаем при открытии и после каждой заливки */
+  useEffect(() => {
+    let alive = true;
+    const made: string[] = [];
+    readUploads(ev?.id ?? 'demo')
+      .then((rows) => {
+        if (!alive) return;
+        setMine(
+          [...rows].reverse().slice(0, SHOW).map((r) => {
+            const video = r.type.startsWith('video/');
+            const url = video ? '' : URL.createObjectURL(r.blob);
+            if (url) made.push(url);
+            return { id: r.id, url, video };
+          }),
+        );
+      })
+      .catch(() => setMine([]));
+    return () => {
+      alive = false;
+      made.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [ev, round]);
 
   const take = (list: FileList | null) => {
     const files = [...(list ?? [])].slice(0, 20);
@@ -131,7 +169,10 @@ export default function Uploader() {
       setState((s) => ({ ...s, [f.id]: 'done' }));
       await new Promise((r) => setTimeout(r, 120));
     }
-    if (my === token.current) setRunning(false);
+    if (my === token.current) {
+      setRunning(false);
+      setRound((n) => n + 1);
+    }
   };
 
   const cancelOne = (id: string) => {
@@ -193,42 +234,68 @@ export default function Uploader() {
         />
 
         {!chosen && (
-          <div className="drop">
-            <div className="ic">＋</div>
-            <div className="h">{ev ? `Добавьте кадры в «${ev.title}»` : 'Добавьте кадры в вечер'}</div>
-            <div className="d">
-              Выберите фото и видео из галереи — видео до 2 минут, 1080p. Кадры увидят все,
-              кто откроет ссылку.
+          <div className="uinit">
+            <div className="drop">
+              <div className="ic">＋</div>
+              <div className="h">Добавьте кадры</div>
+              <div className="d">Фото и видео до 2 минут. Видят все, у кого есть ссылка.</div>
+              <button className="pick" onClick={() => input.current?.click()}>
+                Выбрать файлы
+              </button>
             </div>
-            <button className="pick" onClick={() => input.current?.click()}>
-              Выбрать файлы
-            </button>
-          </div>
-        )}
 
-        {!chosen && (
-          <div className="steps">
-            <div className="row2">
-              <i>1</i>
-              <div>
-                <div className="t2">Выбираете кадры из галереи</div>
-                <div className="d2">Сразу пачкой, без имён и папок. Видео до 2 минут.</div>
+            {own.length > 0 && (
+              <div className="gsec">
+                <b>
+                  Вы уже принесли · {mine.length} {plural(mine.length, 'кадр', 'кадра', 'кадров')}
+                </b>
               </div>
-            </div>
-            <div className="row2">
-              <i>2</i>
-              <div>
-                <div className="t2">Видите прогресс и можете закрыть экран</div>
-                <div className="d2">Загрузка продолжится в фоне, вернётесь — будет готово.</div>
+            )}
+
+            {rest.length > 0 && own.length === 0 && (
+              <div className="gsec">
+                <b>В вечере уже {frames(view.counts.all)}</b>
+                <Link href={`/e/${view.id}/`}>открыть вечер ›</Link>
               </div>
-            </div>
-            <div className="row2">
-              <i>3</i>
-              <div>
-                <div className="t2">Кадры появляются в вечере сразу</div>
-                <div className="d2">У них метка «гость», фотограф видит, кто что принёс.</div>
-              </div>
-            </div>
+            )}
+
+            {own.length + rest.length > 0 && (
+              <>
+                <div className="gal">
+                  {own.map((f) => (
+                    <span
+                      key={f.id}
+                      className={`t${f.video ? ' v' : ''}`}
+                      style={f.url ? { backgroundImage: `url(${f.url})` } : undefined}
+                      aria-hidden="true"
+                    >
+                      {f.video && '▶'}
+                    </span>
+                  ))}
+                  {own.length > 0 && rest.length > 0 && (
+                    <div className="gsec in">
+                      <b>Весь вечер · {frames(view.counts.all)}</b>
+                      <Link href={`/e/${view.id}/`}>открыть вечер ›</Link>
+                    </div>
+                  )}
+                  {rest.map((p) => (
+                    <span
+                      key={p.id}
+                      className={`t${p.video ? ' v' : ''}`}
+                      style={{ backgroundImage: `url(${p.img})` }}
+                      aria-hidden="true"
+                    >
+                      {p.video && '▶'}
+                    </span>
+                  ))}
+                </div>
+                <div className="gfoot">
+                  {own.length > 0
+                    ? 'Ваши кадры уже в вечере: фотограф видит, кто что принёс.'
+                    : 'Кадры фотографа и других гостей — ваши встанут рядом.'}
+                </div>
+              </>
+            )}
           </div>
         )}
 
