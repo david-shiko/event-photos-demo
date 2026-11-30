@@ -140,7 +140,6 @@
   max-width: 152px;
   font-size: 10px;
   line-height: 1.3;
-  text-align: left;
   /* строки столбика идут подряд: обрезка в три строки — только у названия пина */
   display: block;
   -webkit-line-clamp: none;
@@ -172,6 +171,16 @@
   top: auto;
   bottom: calc(50% + var(--pin, 52px) / 2);
   transform: translateX(-50%);
+  text-align: center;
+}
+
+/* Столбик стопки — по центру на любой стороне. Боковые правила выше ставят
+   left/right ради однострочной подписи пина; у стопки от этого короткая строка
+   прижималась к краю и читалась как обрезанная. */
+.lstack .nm.nm-b,
+.lstack .nm.nm-r,
+.lstack .nm.nm-l,
+.lstack .nm.nm-t {
   text-align: center;
 }
 

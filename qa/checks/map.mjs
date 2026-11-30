@@ -754,6 +754,86 @@ export default [
     },
   },
   {
+    /* Распад стопки: подпись, которая стояла на экране, переезжает на ведущий пин,
+       а не гаснет и не появляется заново. Раньше метка пересоздавалась целиком,
+       старая плашка исчезала, из двух новых выживала случайная — момент распаковки
+       читался как мигание. Свидетели — сам узел плашки и кадры, а не шаги колеса. */
+    name: 'стопка: после распада подпись переезжает на пин',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => document.querySelectorAll('.lstack').length > 0, 60000, 'стопки');
+      await sleep(1200);
+      const box = await h.boxOf(h.page, '.lmap');
+      await h.page.mouse.move(box.x + box.w / 2, box.y + box.h * 0.3);
+      await h.page.evaluate(() => {
+        const lm = document.querySelector('.lmap');
+        window.__nid = 0;
+        window.__st = [];
+        const mark = (el) => {
+          const nm = el.querySelector('.nm');
+          if (!nm) return null;
+          /* номер узла плашки: переехавшая подпись сохраняет свой, новая получает новый */
+          if (!nm.dataset.nid) nm.dataset.nid = String(++window.__nid);
+          const r = nm.getBoundingClientRect();
+          const lr = lm.getBoundingClientRect();
+          return {
+            ids: el.dataset.ids,
+            stack: el.classList.contains('lstack'),
+            nid: nm.dataset.nid,
+            off: nm.classList.contains('nm-off'),
+            seen: r.right > lr.left && r.left < lr.right && r.bottom > lr.top && r.top < lr.bottom,
+          };
+        };
+        const tick = () => {
+          window.__st.push({
+            z: Number(lm.dataset.zoom),
+            marks: [...document.querySelectorAll('.lpin, .lstack')].map(mark).filter(Boolean),
+          });
+          window.__stRaf = requestAnimationFrame(tick);
+        };
+        tick();
+      });
+      /* идём до конца кластеров: за 14 уровнем стопок нет, значит все распались.
+         Кнопка «плюс» даёт ровно уровень, а камера едет плавно — кадры распада видны. */
+      for (let i = 0; i < 4; i++) {
+        await h.click(h.page, '.maplibregl-ctrl-zoom-in');
+        await sleep(900);
+      }
+      const z = await h.page.evaluate(() => Number(document.querySelector('.lmap').dataset.zoom));
+      await sleep(400);
+      const trace = await h.page.evaluate(() => {
+        cancelAnimationFrame(window.__stRaf);
+        return window.__st;
+      });
+      h.ok(z >= 14.2, `дошли только до z=${z.toFixed(2)}: распад не проверить`);
+      const bad = [];
+      let splits = 0;
+      for (let i = 1; i < trace.length; i++) {
+        const a = trace[i - 1];
+        const b = trace[i];
+        for (const st of a.marks) {
+          if (!st.stack) continue;
+          if (b.marks.some((m) => m.ids === st.ids)) continue;
+          const parts = st.ids.split('+');
+          const after = b.marks.filter((m) => parts.includes(m.ids));
+          /* распалась именно эта группа: вечера разошлись по разным меткам */
+          if (after.length !== parts.length) continue;
+          splits++;
+          if (st.off) continue;
+          const carried = after.filter((m) => m.nid === st.nid);
+          const visible = after.filter((m) => !m.off);
+          if (carried.length !== 1) {
+            bad.push(`z=${a.z.toFixed(2)} ${st.ids}: подпись не переехала, узлов ${carried.length}`);
+          } else if (st.seen && !visible.some((m) => m.nid === st.nid)) {
+            bad.push(`z=${a.z.toFixed(2)} ${st.ids}: переехавшая подпись погасла`);
+          }
+        }
+      }
+      h.ok(splits >= 2, `распадов ${splits}: проверять нечего`);
+      h.ok(bad.length === 0, `подпись мигает при распаде: ${bad.slice(0, 3).join(' | ')}`);
+    },
+  },
+  {
     name: 'панель закрывает пины, но не стирает их',
     run: async (h) => {
       await h.go('/');

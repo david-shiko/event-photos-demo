@@ -74,6 +74,9 @@ export default function LiveMap({
   const map = useRef<import('maplibre-gl').Map | null>(null);
   const lib = useRef<typeof import('maplibre-gl') | null>(null);
   const pins = useRef<Map<string, import('maplibre-gl').Marker>>(new Map());
+  /* плашки подписей переживают пересборку групп: при распаде стопки подпись переезжает
+     на ведущий пин, а не гаснет и не появляется заново */
+  const chipStock = useRef(new Map<string, HTMLElement>());
   const groups = useRef<Group[]>([]);
   const [loaded, setLoaded] = useState(false);
   /* карточка живёт в маркере карты, поэтому её положение задаёт не React, а сама карта */
@@ -160,21 +163,70 @@ export default function LiveMap({
     if (target > 24 && target < max - 1) chip.style.width = `${target}px`;
   };
 
+  /* Метка стопки пересоздаётся, когда меняется состав группы: на распаде пара «а+б»
+     становится двумя метками. Плашку переносим на ту метку, где остался тот же вечер,
+     иначе в момент распаковки старая подпись гасла, а новая появлялась заново — мигала. */
+  const carryChip = (el: HTMLElement, key: string, stock: Map<string, HTMLElement>) => {
+    const fresh = el.querySelector<HTMLElement>('.nm');
+    if (!fresh) return;
+    let chip: HTMLElement | undefined;
+    for (const id of key.split('+')) {
+      const hit = stock.get(id);
+      if (hit) {
+        chip = hit;
+        break;
+      }
+    }
+    if (!chip || chip === fresh) return;
+    /* одну плашку нельзя отдать двум меткам: после распада стопки пара вечеров
+       помнит один и тот же элемент */
+    for (const [id, held] of stock) if (held === chip) stock.delete(id);
+    /* переехавшая подпись держит место первой: соседняя появится, когда разойдутся.
+       Приоритет живёт ровно одну расстановку: в кадре распада метки ещё на одном месте
+       и перекрытие зашкаливает — плашка мигала именно там. Дальше решает геометрия,
+       иначе подпись висела бы поверх соседа лишние кадры. */
+    el.dataset.fresh = '1';
+    fresh.replaceWith(chip);
+    chip.className = fresh.className;
+    chip.innerHTML = fresh.innerHTML;
+    /* ширину и сторону считаем заново: текст и соседи другие */
+    chip.style.width = '';
+    /* первый кадр без плавности: плашка не проявляется из прозрачности, а просто стоит */
+    chip.style.transition = 'none';
+    requestAnimationFrame(() => {
+      chip.style.transition = '';
+    });
+  };
+
   const placeNames = () => {
     const marks = [...pins.current.values()].map((mk) => mk.getElement());
     if (!marks.length) return;
     const sel = activeRef.current;
     const circles = new Map(marks.map((el) => [el, el.getBoundingClientRect()]));
     const isStack = (el: HTMLElement) => el.classList.contains('lstack');
-    /* порядок фиксирован экранной геометрией: один и тот же набор пинов даёт те же
-       стороны и после панорамы, и после смены фокуса — подписи не перескакивают */
+    /* порядок: стопки, потом только что переехавшие подписи, потом экранная геометрия.
+       Один и тот же набор пинов даёт те же стороны и после панорамы, и после смены фокуса;
+       приоритет переехавшей подписи живёт только пока идёт разъезд, иначе он перебивает
+       обычный порядок и соседняя подпись гаснет без причины. */
     marks.sort((a, b) => {
+      const ea = a.dataset.expanded === '1' ? 0 : 1;
+      const eb = b.dataset.expanded === '1' ? 0 : 1;
+      if (ea !== eb) return ea - eb;
       if (isStack(a) !== isStack(b)) return isStack(a) ? -1 : 1;
+      const ka = a.dataset.fresh === '1' ? 0 : 1;
+      const kb = b.dataset.fresh === '1' ? 0 : 1;
+      if (ka !== kb) return ka - kb;
       const ra = circles.get(a)!;
       const rb = circles.get(b)!;
       return ra.top - rb.top || ra.left - rb.left;
     });
     const taken: DOMRect[] = [];
+    /* раскрытый список читается один: соседние плашки под ним уступают место —
+       иначе они рисуются поверх и режут названия, ради которых нажали «ещё» */
+    const opened = marks
+      .filter((el) => el.dataset.expanded === '1')
+      .map((el) => el.querySelector<HTMLElement>('.nm')?.getBoundingClientRect())
+      .filter((r): r is DOMRect => !!r);
 
     for (const el of marks) {
       const chip = el.querySelector<HTMLElement>('.nm');
@@ -183,11 +235,17 @@ export default function LiveMap({
       /* открытая карточка называет вечер сама: её подпись под пином не нужна */
       if (!isStack(el) && sel && el.dataset.ids?.split('+').includes(sel)) {
         chip.classList.add('nm-off');
+        delete el.dataset.fresh;
         continue;
       }
       if (!el.dataset.fitted) {
         el.dataset.fitted = '1';
         shrinkChip(el);
+      }
+      if (el.dataset.expanded !== '1' && opened.some((r) => area(r, chip.getBoundingClientRect()) > 0)) {
+        chip.classList.add('nm-off');
+        delete el.dataset.fresh;
+        continue;
       }
       const scores: Record<string, number> = {};
       const rects: Record<string, DOMRect> = {};
@@ -221,10 +279,22 @@ export default function LiveMap({
       chip.className = `nm ${side}`;
       el.dataset.side = side;
       sides.set(group, side);
-      /* подпись, которую почти целиком закрыли пин или соседняя подпись, не читается */
-      if (pins[side] > size * 0.55 || labels[side] > size * 0.85) {
+      /* Подпись, которую почти целиком закрыли пин или соседняя подпись, не читается.
+         Уход и возврат идут по разным порогам: площадь перекрытия меняется каждый кадр
+         (пин растёт непрерывно), и на одной границе подпись гасла и возвращалась через
+         кадр — при зуме это читалось как мигание. Обратно подпись выходит, только когда
+         стало заметно свободнее: перекрытие меньше 0.7 от порога ухода. */
+      const cover = Math.max(pins[side] / (size * 0.55), labels[side] / (size * 0.85));
+      const hidden = el.dataset.nmoff === '1';
+      /* в кадре переезда подпись не гаснет: метки ещё на одном месте */
+      const grace = el.dataset.fresh === '1' || el.dataset.expanded === '1';
+      delete el.dataset.fresh;
+      if (!grace && cover > (hidden ? 0.7 : 1)) {
+        el.dataset.nmoff = '1';
         chip.classList.add('nm-off');
       } else {
+        delete el.dataset.nmoff;
+        chip.classList.remove('nm-off');
         taken.push(rects[side]);
       }
     }
@@ -394,8 +464,14 @@ export default function LiveMap({
       groups.current = next;
 
       const keys = new Set(next.map((g) => g.items.map((i) => i.id).sort().join('+')));
+      /* снятые плашки — на склад: подпись переезжает на метку того же вечера */
+      const stock = chipStock.current;
+      stock.clear();
       pins.current.forEach((marker, key) => {
         if (!keys.has(key)) {
+          const el = marker.getElement();
+          const chip = el.querySelector<HTMLElement>('.nm');
+          if (chip) for (const id of (el.dataset.ids ?? key).split('+')) stock.set(id, chip);
           marker.remove();
           pins.current.delete(key);
         }
@@ -420,7 +496,26 @@ export default function LiveMap({
               `<b>${g.items.length}</b><span class="nm nm-b">` +
               stackList(g.items.map((i) => i.title), STACK_NAMES) +
               `</span>`;
-            el.addEventListener('click', () => cluster.current(g.items));
+            carryChip(el, key, stock);
+            el.addEventListener('click', (ev) => {
+              /* «ещё N» — только развернуть список; лист стопки открывает тап по названию */
+              const more = (ev.target as HTMLElement).closest?.('i.more');
+              if (!more) {
+                cluster.current(g.items);
+                return;
+              }
+              ev.stopPropagation();
+              const chip = el.querySelector<HTMLElement>('.nm');
+              if (!chip) return;
+              chip.innerHTML = g.items.map((i) => `<i>${mapName(i.title)}</i>`).join('');
+              chip.classList.remove('nm-off');
+              delete el.dataset.nmoff;
+              el.dataset.expanded = '1';
+              chip.style.width = '';
+              delete el.dataset.fitted;
+              shrinkChip(el);
+              placeNames();
+            });
           } else {
             const time = lead.when.split(', ')[1]?.split('–')[0] ?? '';
             el.innerHTML =
@@ -428,6 +523,7 @@ export default function LiveMap({
               `${lead.locked ? '⌂' : ''}</span>` +
               (lead.frames > 0 ? `<b>${lead.frames}</b>` : lead.soon ? `<b class="t">${time}</b>` : '') +
               `<span class="nm nm-b">${mapName(lead.title)}</span>`;
+            carryChip(el, key, stock);
             el.addEventListener('click', () => pick.current(lead.id));
           }
           /* subpixelPositioning: иначе карта округляет маркер до целого пикселя на
