@@ -28,9 +28,37 @@ export default [
       h.eq(s.tabs, 0, 'вкладки вернулись');
       h.ok(!s.cover, 'обложка вернулась');
       h.ok(/кадр/.test(s.first), `строка содержания без счёта: «${s.first}»`);
-      /* переход прокручивает тот же экран: ни лайтбокса, ни нового адреса */
+      /* переход прокручивает тот же экран: ни лайтбокса, ни нового адреса.
+         Едем плавно, поэтому ждём конца прокрутки, а не фиксированную паузу. */
+      /* Записываем прокрутку по кадрам: телепорт даёт один скачок, плавный ход — цепочку */
+      await h.page.evaluate(() => {
+        const list = document.querySelector('.elist');
+        window.__sc = [];
+        const t0 = performance.now();
+        const tick = () => {
+          window.__sc.push([Math.round(performance.now() - t0), Math.round(list?.scrollTop ?? 0)]);
+          window.__raf = requestAnimationFrame(tick);
+        };
+        tick();
+      });
       await h.click(h.page, '.eidx a', 2);
-      await h.sleep(500);
+      await h.page.evaluate(
+        () =>
+          new Promise((done) => {
+            const list = document.querySelector('.elist');
+            let last = -1;
+            let calm = 0;
+            const t0 = performance.now();
+            const tick = () => {
+              const now = Math.round(list?.scrollTop ?? 0);
+              calm = now === last ? calm + 1 : 0;
+              last = now;
+              if (calm >= 3 || performance.now() - t0 > 3000) done(null);
+              else requestAnimationFrame(tick);
+            };
+            tick();
+          }),
+      );
       const jump = await h.page.evaluate(() => {
         const list = document.querySelector('.elist');
         const head = document.querySelectorAll('.eve-sec .esh')[2];
@@ -42,6 +70,17 @@ export default [
           lightbox: !!document.querySelector('.lb'),
         };
       });
+      const frames = await h.page.evaluate(() => {
+        cancelAnimationFrame(window.__raf);
+        return window.__sc;
+      });
+      const vals = [...new Set(frames.map((f) => f[1]))];
+      const last = vals[vals.length - 1] ?? 0;
+      const move = frames.find((f) => f[1] > 0);
+      const done = frames.find((f) => f[1] >= last - 2);
+      const span = move && done ? done[0] - move[0] : 0;
+      h.ok(vals.length >= 4, `переход телепортирует: кадров прокрутки ${vals.length}`);
+      h.ok(span >= 120, `прокрутка заняла ${span} мс — это телепорт`);
       h.ok(jump.scroll > 400, `экран не прокрутился к секции: ${jump.scroll}`);
       h.ok(Math.abs(jump.head) <= 1, `заголовок секции не встал к верху списка: ${jump.head} px`);
       h.ok(jump.tiles > 0, 'в секции нет кадров');

@@ -25,6 +25,12 @@ type Props = {
   onNavigate?: () => void;
 };
 
+/* Снимок карты на уходе с экрана: возврат «назад» показывает знакомый кадр сразу,
+   пока под ним поднимается живая карта. Живёт в модуле — переход на вечер и обратно
+   не перезагружает страницу, значит модуль переживает оба монтирования.
+   Годен только к той же камере: иначе на секунду показали бы чужую карту. */
+let poster: { url: string; lng: number; lat: number; zoom: number } | null = null;
+
 const STYLE = 'https://tiles.openfreemap.org/styles/positron';
 const CENTER: [number, number] = [37.628, 55.7505];
 /* два и больше вечера в одном пятне — стопка (design.md §3.5).
@@ -79,6 +85,7 @@ export default function LiveMap({
   const chipStock = useRef(new Map<string, HTMLElement>());
   const groups = useRef<Group[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [cardWait, setCardWait] = useState(false);
   /* карточка живёт в маркере карты, поэтому её положение задаёт не React, а сама карта */
   const [cardHost, setCardHost] = useState<HTMLDivElement | null>(null);
   const [below, setBelow] = useState(false);
@@ -113,6 +120,18 @@ export default function LiveMap({
       }
     })(),
   );
+  /* снимок прежней карты показываем сразу — возврат не мигает пустотой.
+     Годен, пока камера та же: её восстановление мы уже прочитали выше. */
+  const [posterUrl, setPosterUrl] = useState<string | null>(() => {
+    const cam = restoreCam.current;
+    if (!cam || !poster) return null;
+    const same =
+      Math.abs(cam.lng - poster.lng) < 1e-3 &&
+      Math.abs(cam.lat - poster.lat) < 1e-3 &&
+      Math.abs(cam.zoom - poster.zoom) < 0.05;
+    return same ? poster.url : null;
+  });
+
   /* выбранный вечер читаем из ref: подписи расставляются без пересборки пинов */
   const activeRef = useRef<string | null>(activeId);
   activeRef.current = activeId;
@@ -318,6 +337,8 @@ export default function LiveMap({
         center: CENTER,
         zoom: 12.6,
         attributionControl: false,
+        /* снимок экрана для мгновенного возврата: без этого буфера canvas отдаёт пустоту */
+        canvasContextAttributes: { preserveDrawingBuffer: true },
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,
@@ -338,7 +359,32 @@ export default function LiveMap({
       ro.observe(box.current);
       observer.current = ro;
 
+      /* Кадр карты снимаем сразу, пока она жива: при уходе с экрана React уже снял
+         контейнер, и canvas отдаёт пустышку 800×600 вместо картинки. Копим на idle
+         и на конце жеста — тогда снимок совпадает с камерой, которую восстановим. */
+      let shotAt = 0;
+      const grab = () => {
+        const now = Date.now();
+        if (now - shotAt < 300) return;
+        shotAt = now;
+        try {
+          const c = m.getCanvas();
+          if (!c.width) return;
+          const at = m.getCenter();
+          poster = {
+            url: c.toDataURL('image/jpeg', 0.85),
+            lng: at.lng,
+            lat: at.lat,
+            zoom: m.getZoom(),
+          };
+        } catch {
+          /* canvas без буфера или тайлы с чужого домена: обойдёмся без снимка */
+        }
+      };
+
+      m.on('idle', grab);
       m.on('moveend', () => {
+        grab();
         try {
           const c = m.getCenter();
           sessionStorage.setItem(
@@ -353,6 +399,14 @@ export default function LiveMap({
       m.on('load', () => {
         ready.current = true;
         setLoaded(true);
+        /* живая карта уже умеет рисовать: снимок уходит, но не раньше первого idle —
+           иначе между снимком и тайлами мелькает пустое полотно */
+        m.once('idle', () => {
+          if (!dead) setPosterUrl(null);
+        });
+        window.setTimeout(() => {
+          if (!dead) setPosterUrl(null);
+        }, 1600);
 
         m.setPadding({ top: 124, bottom: 208, left: 14, right: 14 });
 
@@ -704,16 +758,39 @@ export default function LiveMap({
     };
   }, [blank, loaded]);
 
-  /* выбранный вечер — в центр, если уехал за край.
-     Отступ по бокам больше половины карточки: она шире пина и иначе липнет к краю. */
+  /* Выбранный вечер — в центр, если уехал за край.
+     Отступ по бокам больше половины карточки: она шире пина и иначе липнет к краю.
+     Карточка висит на пине, поэтому во время подъезда камеры она едет вместе с ним:
+     если показать её сразу, выходит «открылась и прыгнула». Ждём конца подъезда. */
   useEffect(() => {
     const e = events.find((x) => x.id === activeId);
+    if (!e) {
+      setCardWait(false);
+      return;
+    }
     const m = map.current;
-    if (!m || !e || !ready.current) return;
+    if (!m || !ready.current) return;
     const p = m.project([e.lng, e.lat]);
     const pad = 100;
     const out = p.x < pad || p.y < 120 || p.x > m.getCanvas().clientWidth - pad || p.y > 420;
-    if (out) m.easeTo({ center: [e.lng, e.lat], duration: 450 });
+    if (!out) {
+      setCardWait(false);
+      return;
+    }
+    setCardWait(true);
+    let timer = 0;
+    const done = () => {
+      window.clearTimeout(timer);
+      setCardWait(false);
+    };
+    /* страховка: moveend не придёт, если камера уже стоит на месте */
+    timer = window.setTimeout(done, 700);
+    m.once('moveend', done);
+    m.easeTo({ center: [e.lng, e.lat], duration: 450 });
+    return () => {
+      window.clearTimeout(timer);
+      m.off('moveend', done);
+    };
   }, [activeId, events]);
 
   /* длинное нажатие на пустую карту: новый вечер встаёт ровно в эту точку.
@@ -831,7 +908,9 @@ export default function LiveMap({
   return (
     <>
       <div ref={box} className="lmap" aria-label="Карта вечеров" />
-      {!loaded && <span className="lmap-load">карта загружается…</span>}
+      {/* снимок прежней карты: уходит, когда живая карта отрисовала тайлы */}
+      {posterUrl && <img className="lmap-poster" src={posterUrl} alt="" />}
+      {!loaded && !posterUrl && <span className="lmap-load">карта загружается…</span>}
 
       {/* кольцо растёт, пока держишь: видно, что жест поймался и где встанет вечер */}
       {press && (
@@ -848,6 +927,7 @@ export default function LiveMap({
           Название одно: пока карточка открыта, оно здесь, а подпись под пином уходит. */}
       {active &&
         cardHost &&
+        !cardWait &&
         createPortal(
           <Link
             key={active.id}

@@ -216,12 +216,6 @@ export default function EventView({ id }: { id: string }) {
           onTap={tap}
           onLong={long}
         />
-
-        <div className="eend">
-          <b>{frames(allCount)} этого вечера</b>
-          <span>Всё, что принесли фотограф и гости. Снято {event.date}.</span>
-          <Link href={`/u/?e=${event.id}`}>↑ Принесите свои кадры</Link>
-        </div>
       </div>
 
       {selecting && (

@@ -16,6 +16,19 @@
 
 .maplibregl-map { font: inherit; background: transparent; }
 
+/* снимок прежней карты на возврате: лежит поверх полотна, пока живая карта не отрисовалась.
+   Тапы не ловит — под ним уже готова настоящая карта */
+.lmap-poster {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  background: #e2ded5;
+}
+
 .lmap-load {
   position: absolute;
   left: 50%;

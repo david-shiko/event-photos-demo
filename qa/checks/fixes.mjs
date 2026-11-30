@@ -77,6 +77,21 @@ export default [
       h.ok(s.tall >= 44, `кнопка загрузки ${s.tall.toFixed(0)} px, ждали ≥44`);
       h.ok(!s.foot, 'внизу снова висит панель');
       h.ok(!s.select, 'кнопка «Выбрать» вернулась');
+      /* доскроллили до конца: под последней секцией нет ни текста, ни «итога» */
+      const end = await h.page.evaluate(async () => {
+        const list = document.querySelector('.elist');
+        list.scrollTop = list.scrollHeight;
+        await new Promise((r) => requestAnimationFrame(r));
+        await new Promise((r) => requestAnimationFrame(r));
+        return {
+          eend: !!document.querySelector('.eend'),
+          tail: (list.innerText ?? '').includes('этого вечера'),
+          lastIsSection: !!document.querySelector('.eve-sec:last-of-type'),
+        };
+      });
+      h.ok(!end.eend, 'под последней секцией снова блок с итогом');
+      h.ok(!end.tail, 'в конце списка висит «кадров этого вечера»');
+      h.ok(end.lastIsSection, 'последняя секция пропала');
     },
   },
   {

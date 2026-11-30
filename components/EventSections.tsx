@@ -62,14 +62,15 @@ export default function EventSections({
   }, [box, moments.length]);
 
   /* Переход без шага истории: «назад» в браузере уводит с вечера, а не листает
-     секции — иначе кнопка «‹» в шапке ведёт себя неожиданно. Возврат — «↑». */
+     секции — иначе кнопка «‹» в шапке ведёт себя неожиданно. Возврат — «↑».
+     Едем плавно: телепорт через пол-экрана читался как «страница перезагрузилась». */
   const jump = (e: React.MouseEvent<HTMLAnchorElement>, i: number) => {
     const sc = box.current;
     const sec = secs.current[i];
     if (!sc || !sec) return;
     e.preventDefault();
     const top = sc.scrollTop + sec.getBoundingClientRect().top - sc.getBoundingClientRect().top;
-    sc.scrollTo({ top, behavior: 'auto' });
+    sc.scrollTo({ top, behavior: 'smooth' });
     try {
       history.replaceState(null, '', `${location.pathname}${location.search}#m-${i}`);
     } catch {
@@ -80,7 +81,7 @@ export default function EventSections({
   const toIndex = () => {
     const sc = box.current;
     if (!sc) return;
-    sc.scrollTo({ top: 0, behavior: 'auto' });
+    sc.scrollTo({ top: 0, behavior: 'smooth' });
     try {
       history.replaceState(null, '', `${location.pathname}${location.search}`);
     } catch {
