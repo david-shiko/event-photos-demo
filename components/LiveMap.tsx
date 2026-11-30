@@ -353,10 +353,18 @@ export default function LiveMap({
 
       /* группировку считает supercluster — тот движок, что MapLibre держит внутри.
          Свой обход пикселей умел залипать: стопка не раскрывалась при зуме. */
-      /* радиус стопки чуть больше пина: соседи не перекрывают друг друга, а кучкуются */
+      /* Группировка живёт по целым уровням зума, дробных supercluster не знает.
+         Радиус считаем от того же уровня, а не от дробного зума: пока радиус рос
+         внутри уровня, две близкие точки слипались на его середине и распадались
+         на краю — при зуме это читалось как «кластер мигает». Размер пина
+         остаётся плавным: он ничего не группирует. */
+      const level = Math.max(0, Math.round(m.getZoom()));
+      /* радиус — пин на входе в уровень: пара, которая на входе ещё слипается,
+         остаётся стопкой, а разошедшаяся — двумя пинами. К концу уровня пины
+         подрастают и могут соприкоснуться на пару пикселей — это меньшее зло,
+         чем лишняя стопка там, где вечера уже стоят порознь. */
       const index = new Supercluster<{ ids: string[] }, { ids: string[] }>({
-        /* радиус не меньше пина: два соседних пятна читаются как одно, а не как две подписи */
-        radius: Math.max(58, PIN(m.getZoom())),
+        radius: Math.max(58, PIN(level)),
         maxZoom: 14,
         /* копия обязательна: reduce мутирует аккумулятор, а он же — массив точки */
         map: (p) => ({ ids: [...p.ids] }),
@@ -376,7 +384,7 @@ export default function LiveMap({
       if (box.current) box.current.dataset.zoom = m.getZoom().toFixed(2);
 
       const byId = new Map(events.map((e) => [e.id, e]));
-      const shown = index.getClusters([-180, -85, 180, 85], Math.round(m.getZoom()));
+      const shown = index.getClusters([-180, -85, 180, 85], level);
       const next: Group[] = shown.map((f) => {
         const ids = f.properties.ids ?? [];
         const items = ids.map((id) => byId.get(id)).filter((e): e is MapEvent => !!e);

@@ -704,6 +704,56 @@ export default [
     },
   },
   {
+    /* Стопки живут по целым уровням зума: внутри уровня набор меток меняться не может.
+       Раньше радиус стопки считался от дробного зума — пара слипалась на середине
+       уровня и распадалась на краю, и при зуме это читалось как «кластер мигает». */
+    name: 'зум: стопки не меняются посреди уровня',
+    run: async (h) => {
+      await h.go('/');
+      await h.waitFor(() => document.querySelectorAll('.lpin, .lstack').length > 0, 60000, 'пины');
+      await sleep(1200);
+      const box = await h.boxOf(h.page, '.lmap');
+      await h.page.mouse.move(box.x + box.w / 2, box.y + box.h * 0.3);
+      const shot = () =>
+        h.page.evaluate(() => {
+          const marks = [...document.querySelectorAll('.lpin, .lstack')].map(
+            (el) => `${el.dataset.ids}:${el.classList.contains('lstack') ? 'стопка' : 'пин'}`,
+          );
+          return { z: Number(document.querySelector('.lmap').dataset.zoom), sig: marks.sort().join('|') };
+        });
+      /* Мигание жило внутри уровня 13: там пара вечеров слипалась на середине
+         и распадалась на краю. Подводим камеру к началу этого уровня, иначе
+         проверка смотрит мимо. */
+      const zoomNow = () => h.page.evaluate(() => Number(document.querySelector('.lmap').dataset.zoom));
+      for (let i = 0; i < 90; i++) {
+        const z = await zoomNow();
+        if (Math.abs(z - 13.05) <= 0.06) break;
+        await h.page.mouse.wheel(0, z < 13.05 ? -30 : 30);
+        await sleep(70);
+      }
+      const trace = [await shot()];
+      for (let i = 0; i < 26; i++) {
+        await h.page.mouse.wheel(0, -60);
+        await sleep(90);
+        trace.push(await shot());
+      }
+      for (let i = 0; i < 26; i++) {
+        await h.page.mouse.wheel(0, 60);
+        await sleep(90);
+        trace.push(await shot());
+      }
+      let changes = 0;
+      for (let i = 1; i < trace.length; i++) {
+        if (trace[i].sig === trace[i - 1].sig) continue;
+        changes++;
+        /* смена набора — только на границе уровня, то есть на половине зума */
+        const frac = Math.abs((trace[i].z % 1) - 0.5);
+        h.ok(frac < 0.2, `стопки сменились посреди уровня: z=${trace[i].z.toFixed(2)}`);
+      }
+      h.ok(changes >= 2, `за зум туда-обратно метки сменились ${changes} раз — проверять нечего`);
+    },
+  },
+  {
     name: 'панель закрывает пины, но не стирает их',
     run: async (h) => {
       await h.go('/');
