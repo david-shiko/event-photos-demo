@@ -1,0 +1,116 @@
+/* ---------- очередь проверки ---------- */
+.rvsum {
+  flex: none; padding: 0 16px 4px; font-size: 10.5px; color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+.rlist { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 24px; background: #f7f4ee; }
+.rlist::-webkit-scrollbar { width: 0; }
+
+.rwho {
+  display: block; width: 100%; margin-top: 8px; padding: 10px 11px; text-align: left;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  font: inherit; color: inherit; cursor: pointer;
+}
+.rwho:active { background: #fdfbf6; }
+.rwho .nm { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.rwho .nm b {
+  flex: 0 1 auto; min-width: 0; font-size: 13px; font-weight: 650; letter-spacing: -0.012em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rwho .nm .st {
+  flex: 0 1 auto; min-width: 0; font-size: 10.5px; color: var(--mut);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rwho .nm .ch { margin-left: auto; flex: none; color: #c9c4b9; font-size: 15px; line-height: 1; }
+.rwho .mt {
+  display: block; margin-top: 2px; font-size: 10.5px; color: var(--mut);
+  font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rwho .mt i { font-style: normal; color: #c9c4b9; }
+.rwho .mt b { color: #3f3d38; font-weight: 600; }
+.rwho .strip { display: flex; gap: 4px; margin-top: 8px; }
+.rwho .strip i {
+  position: relative; flex: none; width: 46px; height: 46px; border-radius: 8px;
+  background: #eae5da center/cover;
+}
+.rwho .strip i.pv::after {
+  content: "▶"; position: absolute; left: 3px; bottom: 3px;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: rgba(20, 18, 15, 0.62); color: #fff;
+  font-size: 6px; line-height: 14px; text-align: center; padding-left: 1px;
+}
+.rwho .strip i.more {
+  display: flex; align-items: center; justify-content: center;
+  font-style: normal; font-size: 10px; font-weight: 650; color: #6f6d68; background: var(--soft);
+}
+
+.rv-empty { flex: 1; padding: 40px 22px; text-align: center; background: #f7f4ee; }
+.rv-empty b { display: block; font-size: 16px; font-weight: 650; letter-spacing: -0.02em; }
+.rv-empty span { display: block; margin-top: 7px; font-size: 11.5px; color: var(--mut); line-height: 1.5; }
+
+.rvdone {
+  flex: none; margin: 0 16px 6px; padding: 8px 11px; border-radius: 10px;
+  font-size: 11px; font-weight: 600;
+  background: rgba(95, 211, 154, 0.14); color: #24603f;
+}
+.rvdone.no { background: var(--soft); color: #6f6d68; }
+
+/* ---------- кадры одного человека ---------- */
+.rvp { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+.rvp .rh {
+  flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px;
+  padding: 12px 14px 10px; border-bottom: 1px solid var(--line);
+}
+.rvp .nm { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 6px; }
+.rvp .nm b { font-size: 14px; font-weight: 700; letter-spacing: -0.02em; }
+.rvp .nm .st { font-size: 10.5px; color: var(--mut); }
+.rvp .ic { margin-left: auto; flex: none; display: flex; gap: 6px; }
+.rvp .ic button {
+  width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--panel); color: #4a473f; font-size: 13px; line-height: 1; cursor: pointer;
+}
+.rvp .ic button[aria-pressed="true"] { background: var(--soft); border-color: transparent; color: var(--ink); }
+.rvp .mt { flex-basis: 100%; font-size: 10.5px; color: var(--mut); font-variant-numeric: tabular-nums; }
+.rvp .mt i { font-style: normal; color: #c9c4b9; }
+.rvp .mt b { color: #3f3d38; font-weight: 600; }
+
+.rvp .body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px; }
+.rvp .body::-webkit-scrollbar { width: 0; }
+.rvp .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 10px; }
+.rvp .gt {
+  position: relative; display: block; padding-top: 133.33%; border-radius: 4px;
+  overflow: hidden; background: #eae5da; cursor: pointer;
+}
+.rvp .gt input {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
+  opacity: 0; cursor: pointer; z-index: 2;
+}
+.rvp .gt .im { position: absolute; inset: 0; background-size: cover; }
+.rvp .gt .cb {
+  position: absolute; right: 5px; top: 5px; width: 20px; height: 20px; border-radius: 6px;
+  border: 1.5px solid #fff; background: rgba(20, 18, 15, 0.28);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.rvp .gt.on .cb { background: var(--ink); border-color: var(--ink); }
+.rvp .gt.on .cb::after {
+  content: "✓"; display: block; color: #fff; font-size: 11px; line-height: 17px; text-align: center;
+}
+.rvp .gt:focus-within .cb { box-shadow: 0 0 0 2px var(--ink); }
+.rvp .gt .pv {
+  position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: rgba(20, 18, 15, 0.62); color: #fff;
+  font-size: 9px; line-height: 1; padding-left: 2px; pointer-events: none;
+}
+
+.rvp .rf {
+  flex: none; display: flex; gap: 8px; padding: 10px 12px 14px;
+  border-top: 1px solid var(--line); background: var(--panel);
+}
+.rvp .rf button {
+  height: 44px; border: 0; border-radius: 22px; font: inherit;
+  font-size: 12.5px; font-weight: 650; cursor: pointer;
+}
+.rvp .rf .no { flex: none; padding: 0 18px; background: var(--soft); color: #26282c; }
+.rvp .rf .yes { flex: 1; background: var(--ink); color: #fff; }
+.rvp .rf .yes:disabled { opacity: 0.4; cursor: default; }

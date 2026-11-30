@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import Shell from '@/components/Shell';
 import { asset, cabinet, cabinetTotals, frames, sources } from '@/lib/data';
 import { readCreated, type Created } from '@/lib/client';
+import { pending } from '@/lib/review';
 
 export default function Page() {
   const [created, setCreated] = useState<Created[]>([]);
@@ -73,6 +74,22 @@ export default function Page() {
             <div className="k">кадров скачали</div>
           </div>
         </div>
+
+        {/* очередь проверки стоит выше вечеров: это единственное, что ждёт действия */}
+        {pending.length > 0 && (
+          <Link className="rev" href="/photographer/review/">
+            <span className="i">{pending.length}</span>
+            <span className="tx">
+              <b>На проверке</b>
+              <span>
+                {pending.reduce((s, p) => s + p.files.length, 0)} кадров от {pending.length} человек
+              </span>
+            </span>
+            <span className="ch" aria-hidden="true">
+              ›
+            </span>
+          </Link>
+        )}
 
         <div className="sec">Вечера</div>
 
