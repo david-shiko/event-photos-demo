@@ -10,33 +10,43 @@ const clearGuest = (h) =>
 
 export default [
   {
-    name: 'вечер: список моментов открывает сетку',
+    name: 'вечер: содержание ведёт к секции на том же экране',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 15000, 'список моментов');
+      await h.waitFor(() => document.querySelectorAll('.eidx a').length > 0, 15000, 'содержание вечера');
       const s = await h.page.evaluate(() => ({
-        rows: document.querySelectorAll('.erow').length,
+        rows: document.querySelectorAll('.eidx a').length,
+        secs: document.querySelectorAll('.eve-sec').length,
         chips: document.querySelectorAll('.chip2').length,
         tabs: document.querySelectorAll('.tab').length,
         cover: !!document.querySelector('.cover'),
-        first: document.querySelector('.erow')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
-        count: Number(document.querySelector('.erow .etx span')?.textContent?.match(/(\d+) кадр/)?.[1] ?? -1),
+        first: document.querySelector('.eidx a')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
       }));
-      h.ok(s.rows >= 6, `моментов в списке: ${s.rows}`);
+      h.ok(s.rows >= 6, `моментов в содержании: ${s.rows}`);
+      h.eq(s.rows, s.secs, 'секций в галерее столько же, сколько строк содержания');
       h.eq(s.chips, 0, 'чипсы периодов вернулись');
       h.eq(s.tabs, 0, 'вкладки вернулись');
       h.ok(!s.cover, 'обложка вернулась');
-      h.ok(/кадр/.test(s.first), `строка момента без счёта: «${s.first}»`);
-      await h.click(h.page, '.erow', 0);
-      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 8000, 'сетка момента');
-      const grid = await h.page.evaluate(() => ({
-        tiles: document.querySelectorAll('.feed .th').length,
-        head: document.querySelector('.eghead b')?.textContent ?? '',
-      }));
-      h.eq(grid.tiles, s.count, 'кадров в сетке против числа в строке');
-      h.ok(grid.head.length > 2, `в сетке нет названия момента: «${grid.head}»`);
-      await h.click(h.page, '.grb');
-      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 5000, 'возврат к моментам');
+      h.ok(/кадр/.test(s.first), `строка содержания без счёта: «${s.first}»`);
+      /* переход прокручивает тот же экран: ни лайтбокса, ни нового адреса */
+      await h.click(h.page, '.eidx a', 2);
+      await h.sleep(500);
+      const jump = await h.page.evaluate(() => {
+        const list = document.querySelector('.elist');
+        const head = document.querySelectorAll('.eve-sec .esh')[2];
+        return {
+          scroll: Math.round(list?.scrollTop ?? 0),
+          head: Math.round((head?.getBoundingClientRect().top ?? 0) - (list?.getBoundingClientRect().top ?? 0)),
+          tiles: head?.closest('.eve-sec')?.querySelectorAll('.th').length ?? 0,
+          path: location.pathname,
+          lightbox: !!document.querySelector('.lb'),
+        };
+      });
+      h.ok(jump.scroll > 400, `экран не прокрутился к секции: ${jump.scroll}`);
+      h.ok(Math.abs(jump.head) <= 1, `заголовок секции не встал к верху списка: ${jump.head} px`);
+      h.ok(jump.tiles > 0, 'в секции нет кадров');
+      h.ok(!jump.lightbox, 'переход открыл лайтбокс');
+      h.eq(jump.path, `${h.prefix}/e/7kd2qf9xm/`, 'переход сменил адрес вечера');
     },
   },
   {
@@ -90,9 +100,9 @@ export default [
     name: 'вечер: сумма моментов равна счётчику',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 15000, 'моменты');
+      await h.waitFor(() => document.querySelectorAll('.eidx a').length > 0, 15000, 'содержание');
       const s = await h.page.evaluate(() => {
-        const sum = [...document.querySelectorAll('.erow .etx span')].reduce(
+        const sum = [...document.querySelectorAll('.eidx i')].reduce(
           (a, el) => a + Number((el.textContent.match(/(\d+) кадр/) ?? [])[1] ?? 0),
           0,
         );
@@ -100,17 +110,17 @@ export default [
         return { sum, all };
       });
       h.eq(s.sum, s.all, 'сумма моментов против счётчика в шапке');
-      /* подвала «все кадры» нет: сетка открывается моментом, и в ней ровно его кадры */
-      const first = await h.page.evaluate(() => {
-        const row = document.querySelector('.erow');
-        return {
-          count: Number((row?.querySelector('.etx span')?.textContent ?? '').match(/(\d+) кадр/)?.[1] ?? 0),
-          label: row?.querySelector('.etx b')?.textContent ?? '',
-        };
-      });
-      await h.click(h.page, '.erow');
-      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 8000, 'сетка момента');
-      h.eq(await h.page.$$eval('.feed .th', (els) => els.length), first.count, `в сетке «${first.label}» не все кадры`);
+      /* в каждой секции ровно столько кадров, сколько обещает её строка содержания */
+      const secs = await h.page.evaluate(() =>
+        [...document.querySelectorAll('.eve-sec')].map((sec) => ({
+          label: sec.querySelector('.esh b')?.textContent ?? '',
+          count: Number((sec.querySelector('.esh span')?.textContent ?? '').match(/(\d+) кадр/)?.[1] ?? 0),
+          tiles: sec.querySelectorAll('.th').length,
+        })),
+      );
+      const off = secs.filter((x) => x.count !== x.tiles);
+      h.eq(off.length, 0, `в секциях кадров не как в строке: ${off.map((x) => x.label + ' ' + x.tiles + '/' + x.count).join(', ')}`);
+      h.eq(secs.reduce((a, x) => a + x.tiles, 0), s.all, 'все кадры вечера против счётчика');
     },
   },
   {
@@ -174,10 +184,8 @@ export default [
     name: 'лайтбокс: скачивание и лайк',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 15000, 'моменты');
-      await h.click(h.page, '.erow', 0);
-      await h.waitFor(() => document.querySelectorAll('.feed .th').length > 0, 8000, 'сетка кадров');
-      await h.click(h.page, '.feed .th', 0);
+      await h.waitFor(() => document.querySelectorAll('.esgrid .th').length > 0, 15000, 'кадры вечера');
+      await h.click(h.page, '.esgrid .th', 0);
       await h.waitFor(() => !!document.querySelector('.lb'), 6000, 'лайтбокс');
       const save = await h.page.$eval('.lb .acts .save', (el) => ({
         tag: el.tagName,
@@ -267,36 +275,43 @@ export default [
     },
   },
   {
-    name: 'моменты: назад закрывает сетку, вечер остаётся на месте',
+    name: 'вечер: «‹» и история уводят с вечера, а не листают секции',
     run: async (h) => {
-      await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.erow').length > 0, 15000, 'моменты');
-      await h.click(h.page, '.erow');
-      await h.waitFor(() => !!document.querySelector('.eghead'), 8000, 'сетка момента');
-      /* кнопка в шапке сетки — тот же шаг назад, что и системная */
-      await h.click(h.page, '.eghead .grb');
-      await h.sleep(700);
-      const byButton = await h.page.evaluate(() => ({
-        grid: !!document.querySelector('.eghead'),
-        list: !!document.querySelector('.elist'),
-        path: location.pathname,
-      }));
-      h.ok(!byButton.grid, 'кнопка «назад» в моментах не закрыла сетку');
-      h.ok(byButton.list, 'после «назад» из моментов не вернулся список моментов');
-      h.ok(byButton.path.includes('/e/7kd2qf9xm'), `кнопка «назад» увела с вечера: ${byButton.path}`);
-      /* системная кнопка браузера ведёт себя так же: закрывает сетку, а не уводит */
-      await h.click(h.page, '.erow');
-      await h.waitFor(() => !!document.querySelector('.eghead'), 8000, 'сетка момента');
+      /* вечер открываем из списка на карте: иначе «назад» некуда возвращаться */
+      const known = async () => {
+        await h.go('/');
+        await h.waitFor(() => !!document.querySelector('.mslist'), 15000, 'кнопка списка');
+        await h.click(h.page, '.mslist');
+        await h.sleep(400);
+        const hit = await h.page.evaluate(() => {
+          const row = [...document.querySelectorAll('.mlist .mrow')].find((a) =>
+            (a.getAttribute('href') || '').includes('/e/7kd2qf9xm/'),
+          );
+          if (!row) return false;
+          row.click();
+          return true;
+        });
+        if (!hit) await h.page.goto(h.base + '/e/7kd2qf9xm/', { waitUntil: 'domcontentloaded' });
+        await h.waitFor(() => !!document.querySelector('.eidx a'), 8000, 'содержание вечера');
+      };
+
+      /* ушли в секции — «‹» всё равно выводит с вечера: переход не добавляет шаг истории */
+      await known();
+      await h.click(h.page, '.eidx a', 4);
+      await h.sleep(500);
+      await h.click(h.page, '.ehead .rb');
+      await h.sleep(900);
+      const byButton = await h.page.evaluate(() => location.pathname);
+      h.eq(byButton, `${h.prefix}/`, 'кнопка «‹» осталась на вечере после перехода к секции');
+
+      /* то же с системной «назад»: она уводит с вечера, а не пролистывает секции */
+      await known();
+      await h.click(h.page, '.eidx a', 3);
+      await h.sleep(500);
       await h.page.goBack();
-      await h.sleep(700);
-      const byHistory = await h.page.evaluate(() => ({
-        grid: !!document.querySelector('.eghead'),
-        list: !!document.querySelector('.elist'),
-        path: location.pathname,
-      }));
-      h.ok(!byHistory.grid, 'системная «назад» не закрыла сетку момента');
-      h.ok(byHistory.list, 'системная «назад» не вернула список моментов');
-      h.ok(byHistory.path.includes('/e/7kd2qf9xm'), `системная «назад» увела с вечера: ${byHistory.path}`);
+      await h.sleep(900);
+      const byHistory = await h.page.evaluate(() => location.pathname);
+      h.eq(byHistory, `${h.prefix}/`, 'системная «назад» пролистала секции вместо ухода с вечера');
     },
   },
   {

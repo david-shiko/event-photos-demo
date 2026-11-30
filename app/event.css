@@ -51,51 +51,72 @@
   color: inherit; text-decoration: underline; text-decoration-thickness: 1px;
   text-decoration-color: #cfc9bd; text-underline-offset: 2px;
 }
-.esec {
-  display: flex; align-items: baseline; justify-content: space-between;
-  padding: 20px 0 6px; border-bottom: 1px solid var(--line); margin-bottom: 2px;
+/* ---------- содержание вечера ---------- */
+/* Строки — якоря к секциям ниже: переход прокручивает экран, а не открывает новый. */
+.eidx { margin-top: 16px; }
+.eidx .cap {
+  font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase;
+  color: #8d8a83; font-weight: 700;
 }
-.esec span:first-child { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: #8d8a83; font-weight: 700; }
-.esec span:last-child { font-size: 10px; color: #a8a399; font-variant-numeric: tabular-nums; }
-.erows { display: flex; flex-direction: column; }
-.erow {
-  display: flex; align-items: center; gap: 12px; width: 100%; height: 64px;
-  padding: 8px 0; border: 0; border-bottom: 1px solid var(--soft);
-  background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
+.eidx .rows { margin-top: 4px; }
+.eidx a {
+  display: flex; align-items: center; gap: 12px; height: 56px;
+  border-bottom: 1px solid var(--soft); color: inherit;
 }
-.erow:last-child { border-bottom: 0; }
-.eth { width: 50px; height: 50px; border-radius: 12px; flex: none; background-size: cover; background-position: center; background-color: #eae5da; }
-.etx { min-width: 0; flex: 1; }
-.etx b { display: block; font-size: 13.5px; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.etx span { display: block; margin-top: 2px; font-size: 10.5px; color: var(--mut); font-variant-numeric: tabular-nums; }
-.ech { color: #b9b3a7; font-size: 17px; line-height: 1; flex: none; padding-right: 2px; }
-/* ---------- сетка момента ---------- */
-.eghead {
-  flex: none; display: flex; align-items: center; gap: 10px; padding: 4px 14px 10px;
-  border-bottom: 1px solid var(--line); background: var(--panel);
+.eidx a:active { background: var(--soft); }
+.eidx .cv {
+  flex: none; width: 44px; height: 44px; border-radius: 12px;
+  background-size: cover; background-position: center; background-color: #eae5da;
 }
-.eghead .grb { border: 0; background: none; font: inherit; font-size: 11.5px; font-weight: 650; color: var(--ink); padding: 4px 0; cursor: pointer; }
-.eghead b { font-size: 12.5px; font-weight: 650; }
-.eghead span { margin-left: auto; font-size: 10.5px; color: var(--mut); font-variant-numeric: tabular-nums; }
+.eidx .tx { min-width: 0; flex: 1; }
+.eidx b {
+  display: block; font-size: 13.5px; font-weight: 650; letter-spacing: -0.012em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.eidx i {
+  margin-left: auto; font-style: normal; font-variant-numeric: tabular-nums;
+  font-size: 10.5px; color: var(--mut); white-space: nowrap;
+}
+.eidx .ch { flex: none; color: #c9c4b9; font-size: 15px; line-height: 1; }
 
-/* ---------- сетка ---------- */
-.feed { flex: 1; overflow-y: auto; background: var(--panel); padding: 0 12px 8px; position: relative; }
-.feed::-webkit-scrollbar { width: 0; }
-.glab {
-  font-size: 10.5px; color: #8d8a83; margin: 10px 0 5px; font-variant-numeric: tabular-nums;
-  display: flex; align-items: center; gap: 7px;
+/* ---------- секция вечера ---------- */
+/* Заголовок липнет к верху списка: после перехода название секции на виду,
+   а кадры идут сразу под ним. «↑» — возврат к содержанию. */
+.eve-sec { padding-bottom: 14px; }
+.esh {
+  position: sticky; top: 0; z-index: 6;
+  display: flex; align-items: baseline; gap: 10px;
+  margin: 0 -16px; padding: 14px 16px 9px;
+  background: var(--panel); border-bottom: 1px solid var(--line);
 }
-.glab::after { content: ""; flex: 1; height: 1px; background: #efeae0; }
-.row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.esh b { font-size: 15px; font-weight: 700; letter-spacing: -0.024em; }
+.esh span { margin-left: auto; font-size: 10px; color: #8d8a83; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.esh .toidx {
+  display: none; align-items: center; justify-content: center; flex: none;
+  width: 26px; height: 26px; margin: 0 -8px 0 2px;
+  border: 0; border-radius: 50%; background: var(--soft); color: #4a473f;
+  font-size: 12px; line-height: 1; cursor: pointer;
+}
+.esh.on .toidx { display: inline-flex; }
+.esgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin: 0 -4px 2px; }
+
+/* ---------- конец вечера ---------- */
+.eend { margin: 22px -16px 0; padding: 18px 16px 26px; border-top: 1px solid var(--line); }
+.eend b { display: block; font-size: 12px; font-weight: 650; letter-spacing: -0.01em; }
+.eend span { display: block; margin-top: 3px; font-size: 10.5px; color: #8d8a83; }
+.eend a { display: inline-block; margin-top: 12px; font-size: 11px; font-weight: 650; }
 .th {
   position: relative; padding-top: 133.33%; border-radius: 4px; overflow: hidden;
   background: #eae5da; border: 0; cursor: pointer; padding-left: 0; padding-right: 0;
   display: block; width: 100%;
 }
 .th .im { position: absolute; inset: 0; background-size: cover; }
+/* видео помечено значком, а не огромной стрелкой: кадр важнее кнопки */
 .th .pv {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  color: #fff; font-size: 22px; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55); pointer-events: none;
+  position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: rgba(20, 18, 15, 0.62);
+  color: #fff; font-size: 11px; line-height: 1; padding-left: 2px; pointer-events: none;
 }
 .th .g {
   position: absolute; left: 4px; bottom: 4px; background: rgba(20, 18, 15, 0.62); color: #fff;
@@ -208,19 +229,6 @@
 .sheet .rep b { display: block; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
 .sheet .rep span { font-size: 10.5px; color: var(--mut); }
 .sheet .reph { font-size: 11px; color: var(--mut); line-height: 1.5; margin-top: 12px; }
-
-.glab.mom { display: flex; align-items: center; gap: 8px; color: var(--ink); }
-.glab.mom .mlab {
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--acc);
-  padding: 1px 7px;
-  border: 1px solid rgba(226, 69, 47, 0.35);
-  border-radius: 20px;
-  background: rgba(226, 69, 47, 0.06);
-}
 
 /* ---------- таймлайн вечера ---------- */
 .tl {
