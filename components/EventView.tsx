@@ -18,7 +18,7 @@ import {
   type Moment,
   type Photo,
 } from '@/lib/data';
-import { readUploaded, useCopy } from '@/lib/client';
+import { markListBack, readUploaded, useCopy } from '@/lib/client';
 import { readUploads } from '@/lib/uploads';
 import Back from './Nav';
 
@@ -197,7 +197,13 @@ export default function EventView({ id }: { id: string }) {
           {dow ? `, ${dow}` : ''}
         </div>
         <div className="eh1">{event.title}</div>
-        <Link className="evenue" href={`/?pin=${event.id}`} aria-label={`Показать ${event.venue} на карте`}>
+        {/* адрес ведёт на карту: сюда идут не за списком, а за пином — метку возврата снимаем */}
+        <Link
+          className="evenue"
+          href={`/?pin=${event.id}`}
+          aria-label={`Показать ${event.venue} на карте`}
+          onClick={() => markListBack(false)}
+        >
           {event.venue}
         </Link>
         <div className="estats">

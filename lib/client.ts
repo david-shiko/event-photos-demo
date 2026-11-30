@@ -67,6 +67,31 @@ export function readUploaded(eventId: string): string | null {
   }
 }
 
+/** Куда вернуться с вечера: метку ставит строка списка на карте, снимает адрес вечера.
+ *  Ссылка «?pin=…» сама по себе метку не отменяет — с пина тоже открывают строку списка,
+ *  и «‹» должна вернуть туда, откуда пришли. */
+const LIST_BACK = 'ep:map-list';
+
+export function markListBack(on: boolean) {
+  try {
+    if (on) window.sessionStorage.setItem(LIST_BACK, '1');
+    else window.sessionStorage.removeItem(LIST_BACK);
+  } catch {
+    /* приватный режим: «назад» откроет карту */
+  }
+}
+
+/** Прочитать метку и сразу снять: возврат случается один раз. */
+export function takeListBack(): boolean {
+  try {
+    const on = window.sessionStorage.getItem(LIST_BACK) === '1';
+    window.sessionStorage.removeItem(LIST_BACK);
+    return on;
+  } catch {
+    return false;
+  }
+}
+
 async function write(text: string) {  try {
     await navigator.clipboard.writeText(text);
     return true;

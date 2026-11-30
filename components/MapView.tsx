@@ -9,7 +9,7 @@ import DayStrip from './DayStrip';
 import TimeRail, { DAY, type Win } from './TimeRail';
 import CalendarSheet from './CalendarSheet';
 import { asset, clockOf, DAYS, eventSpan, frames, mapEvents, placeOf, plural, type MapEvent } from '@/lib/data';
-import { readCreated, type Created } from '@/lib/client';
+import { markListBack, readCreated, takeListBack, type Created } from '@/lib/client';
 
 const NOW = 1440 + 21 * 60 + 40; // 11 июля, 21:40 — «сейчас» в демо
 const START = 0; // 10 июля, 00:00
@@ -99,16 +99,10 @@ export default function MapView() {
   };
 
   /* вернулись из вечера, открытого строкой списка: список остаётся открытым —
-     «назад» возвращает на тот экран, откуда пришли, а не на голую карту */
+     «назад» возвращает на тот экран, откуда пришли, а не на голую карту. Метку
+     снимает адрес вечера, а не «?pin=…» в адресе: с пина тоже открывают список */
   useEffect(() => {
-    try {
-      const restore = sessionStorage.getItem('ep:map-list') === '1';
-      sessionStorage.removeItem('ep:map-list');
-      /* пришли по адресу вечера (?pin=…) — показываем пин, а не список поверх него */
-      if (restore && !new URLSearchParams(window.location.search).get('pin')) setList(true);
-    } catch {
-      /* приватный режим: карта откроется как обычно */
-    }
+    if (takeListBack()) setList(true);
   }, []);
 
   useEffect(() => {
@@ -303,11 +297,7 @@ export default function MapView() {
                   className="mrow"
                   onClick={() => {
                     markLeave();
-                    try {
-                      sessionStorage.setItem('ep:map-list', '1');
-                    } catch {
-                      /* приватный режим: назад откроет карту */
-                    }
+                    markListBack(true);
                     router.push(e.href ?? `/e/${e.id}/`);
                   }}
                 >

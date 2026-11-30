@@ -165,21 +165,31 @@ export default [
   {
     name: 'вечер: назад возвращает на тот экран, откуда пришли',
     run: async (h) => {
-      /* пришли из списка вечеров: назад — карта со списком, а не голая карта */
-      await h.go('/');
-      await h.waitFor(() => !!document.querySelector('.mslist'), 15000, 'кнопка списка');
-      await h.click(h.page, '.mslist');
-      await h.sleep(400);
-      await h.click(h.page, '.mlist .mrow');
-      await h.waitFor(() => !!document.querySelector('.ehead .rb'), 8000, 'вечер');
-      await h.click(h.page, '.ehead .rb');
-      await h.sleep(900);
-      const s = await h.page.evaluate(() => ({
-        path: location.pathname,
-        list: !!document.querySelector('.mlist'),
-      }));
-      h.eq(s.path, `${h.prefix}/`, 'адрес после «назад»');
-      h.ok(s.list, 'назад вернул на карту без списка, хотя пришли из списка');
+      /* пришли из списка вечеров: назад — карта со списком, а не голая карта.
+         Проверяем и вход по адресу пина: пин стоит в адресе, но список с него
+         открывают так же, и «‹» должна вернуть в список, а не к пину */
+      const viaList = async (entry) => {
+        await h.go(entry);
+        await h.waitFor(() => !!document.querySelector('.mslist'), 15000, 'кнопка списка');
+        await h.click(h.page, '.mslist');
+        await h.sleep(500);
+        await h.click(h.page, '.mlist .mrow');
+        await h.waitFor(() => !!document.querySelector('.ehead .rb'), 8000, 'вечер');
+        await h.click(h.page, '.ehead .rb');
+        await h.sleep(1200);
+        return h.page.evaluate(() => ({
+          path: location.pathname,
+          search: location.search,
+          list: !!document.querySelector('.mlist'),
+        }));
+      };
+      const plain = await viaList('/');
+      h.eq(plain.path, `${h.prefix}/`, 'адрес после «назад»');
+      h.ok(plain.list, 'назад вернул на карту без списка, хотя пришли из списка');
+      const pinned = await viaList('/?pin=artplay');
+      h.eq(pinned.path, `${h.prefix}/`, 'адрес после «назад» с пина');
+      h.ok(pinned.search.includes('pin=artplay'), `вернулись не на тот адрес: «${pinned.search}»`);
+      h.ok(pinned.list, 'назад с пина вернул к карте, а не в список, откуда уходили');
     },
   },
   {
