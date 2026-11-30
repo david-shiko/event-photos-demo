@@ -336,18 +336,18 @@ button { font-family: inherit; }
 .cab .nums .c .k { font-size: 10px; color: var(--mut); margin-top: 2px; }
 .cab .rev {
   display: flex; align-items: center; gap: 11px; margin: 8px 16px 0; padding: 11px;
-  background: #fff3ef; border: 1px solid rgba(226, 69, 47, 0.28); border-radius: 14px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
   color: inherit; text-decoration: none;
 }
 .cab .rev .i {
-  flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--acc); color: #fff;
+  flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--soft); color: var(--ink);
   display: flex; align-items: center; justify-content: center;
   font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
 }
 .cab .rev .tx { min-width: 0; flex: 1; }
 .cab .rev b { display: block; font-size: 12.5px; font-weight: 650; }
 .cab .rev span { display: block; margin-top: 2px; font-size: 10.5px; color: var(--mut); }
-.cab .rev .ch { flex: none; color: #c9a89f; font-size: 16px; line-height: 1; }
+.cab .rev .ch { flex: none; color: #c9c4b9; font-size: 16px; line-height: 1; }
 
 .cab .sec { margin: 16px 16px 0; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: #8d8a83; font-weight: 650; }
 .cab .ev { display: block; color: inherit; text-decoration: none; margin: 8px 16px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 11px; }

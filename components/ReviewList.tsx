@@ -39,17 +39,13 @@ export default function ReviewList({
               {v > 0 && (
                 <>
                   {' '}
-                  <i>/</i> <b>{v} видео</b>
+                  <i>/</i> {v} видео
                 </>
               )}
             </span>
             <span className="strip">
               {p.files.slice(0, 4).map((f, i) => (
-                <i
-                  key={`${f.img}-${i}`}
-                  className={f.video ? 'pv' : ''}
-                  style={{ backgroundImage: `url(${asset(f.img)})` }}
-                />
+                <i key={`${f.img}-${i}`} style={{ backgroundImage: `url(${asset(f.img)})` }} />
               ))}
               {p.files.length > 4 && <i className="more">+{p.files.length - 4}</i>}
             </span>

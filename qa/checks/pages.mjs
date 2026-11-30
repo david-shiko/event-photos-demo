@@ -332,14 +332,17 @@ export default [
         ttl: document.querySelector('.top .ttl')?.textContent ?? '',
         first: document.querySelector('.rwho')?.innerText.replace(/\s+/g, ' ') ?? '',
         strips: [...document.querySelectorAll('.rwho .strip')].every((s) => s.children.length > 0),
-        videoMark: document.querySelectorAll('.rwho .strip i.pv').length,
+        counts: [...document.querySelectorAll('.rwho .mt')].map((m) => m.textContent.trim()),
+        marks: document.querySelectorAll('.rwho .strip i.pv').length,
       }));
       h.ok(list.rows >= 4, `гостей в очереди: ${list.rows}`);
       h.eq(list.ttl, 'На проверке', 'заголовок очереди');
       h.ok(/\d{2}:\d{2}/.test(list.first), `в строке нет времени: «${list.first}»`);
       h.ok(/кадр/.test(list.first), `в строке нет счёта кадров: «${list.first}»`);
       h.ok(list.strips, 'у строки нет превью');
-      h.ok(list.videoMark > 0, 'видео в превью никак не помечено');
+      /* видео называется в счёте словами, а на превью не выделяется */
+      h.ok(list.counts.some((t) => /\/\s*\d+ видео/.test(t)), `видео нет в счёте: ${list.counts.join(' | ')}`);
+      h.eq(list.marks, 0, 'видео снова выделено значком на превью');
       /* по умолчанию отмечено всё: чаще всего пачка принимается целиком */
       await h.click(h.page, '.rwho', 0);
       await h.waitFor(() => document.querySelectorAll('.gt').length > 0, 8000, 'кадры гостя');
