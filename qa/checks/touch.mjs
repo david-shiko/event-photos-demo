@@ -580,35 +580,66 @@ export default [
     },
   },
   {
-    name: 'форма вечера: настройки — радиокнопки и тумблеры',
+    name: 'форма вечера: кто загружает и сколько принимаем',
     run: async (h) => {
       await h.go('/new/');
-      await h.waitFor(() => !!document.querySelector('.segm'), 15000, 'настройки');
-      const s = await h.page.evaluate(() => ({
-        radios: document.querySelectorAll('.segm button[role="radio"]').length,
-        switches: document.querySelectorAll('.sw[aria-pressed]').length,
-        vis: document.querySelector('.segm button[aria-checked="true"]')?.textContent?.trim() ?? '',
-        store: [...document.querySelectorAll('.segm')]
-          .map((g) => g.querySelector('button[aria-checked="true"]')?.textContent?.trim() ?? '')[1] ?? '',
-        pressed: [...document.querySelectorAll('.sw[aria-pressed="true"]')].map((b) => b.querySelector('b')?.textContent ?? ''),
-      }));
-      h.ok(s.radios >= 5, `радиокнопок ${s.radios}, ждали два выбора по два-три варианта`);
-      h.ok(s.switches >= 4, `тумблеров ${s.switches}, ждали четыре`);
+      await h.waitFor(() => !!document.querySelector('.acc'), 15000, 'список «Кто может загружать»');
+      const s = await h.page.evaluate(() => {
+        const on = (sel) => document.querySelector(sel)?.textContent?.trim() ?? '';
+        return {
+          rows: [...document.querySelectorAll('.acc .ar')].length,
+          checked: on('.acc .ar[aria-checked="true"] .t'),
+          limits: [...document.querySelectorAll('.alim .stp b')].map((b) => b.textContent?.trim() ?? ''),
+          unit: on('.alim .segm button[aria-checked="true"]'),
+          vis: on('.grp[aria-label="Кто видит вечер"] .segm button[aria-checked="true"]'),
+          store: on('.grp[aria-label="Хранение"] .segm button[aria-checked="true"]'),
+          switches: document.querySelectorAll('.sw[aria-pressed]').length,
+        };
+      });
+      h.eq(s.rows, 4, 'вариантов «кто может загружать»');
+      h.ok(/Гости могут загружать/.test(s.checked), `по умолчанию выбран не тот вариант: ${s.checked}`);
+      h.eq(s.unit, 'Минуты', 'единица лимита по умолчанию');
+      h.eq(s.limits.join(' · '), '3 мин · 25 МБ', 'лимиты по умолчанию');
       h.eq(s.vis, 'Только по ссылке', 'видимость вечера по умолчанию');
       h.eq(s.store, '90 дней', 'хранение по умолчанию');
-      h.ok(/Вход по коду/.test(s.pressed.join('|')) === false, 'вход по коду включён по умолчанию');
+      h.eq(s.switches, 1, 'тумблеров осталось');
 
-      /* выбор доезжает до созданного вечера: на «Готово» те же слова */
-      await h.click(h.page, '.segm button', 1);
-      await h.click(h.page, '.segm button', 3);
-      await sleep(300);
-      await h.click(h.page, '.cta');
+      /* единица лимита переключается, шаг лимита считает */
+      await h.click(h.page, '.alim .segm button', 1);
+      await h.click(h.page, '[aria-label="Больше видео"]');
+      await h.sleep(250);
+      const mb = await h.page.evaluate(() => ({
+        unit: document.querySelector('.alim .segm button[aria-checked="true"]')?.textContent?.trim() ?? '',
+        v: document.querySelectorAll('.alim .stp b')[0]?.textContent?.trim() ?? '',
+        hint: document.querySelector('.alim .lhint')?.textContent?.trim() ?? '',
+      }));
+      h.eq(mb.unit, 'Мегабайты', 'единица лимита не переключилась');
+      h.eq(mb.v, '550 МБ', 'шаг веса видео');
+      h.ok(/500 МБ/.test(mb.hint), `подсказка про вес: ${mb.hint}`);
+
+      /* «только приглашённые» раскрывает список вместо лимитов */
+      await h.click(h.page, '.acc .ar', 1);
+      await h.waitFor(() => !!document.querySelector('.alist'), 4000, 'список приглашённых');
+      const inv = await h.page.evaluate(() => ({
+        rows: [...document.querySelectorAll('.alist .lrow.p b')].map((b) => b.textContent?.trim() ?? ''),
+        lim: !!document.querySelector('.alim'),
+      }));
+      h.eq(inv.rows.length, 3, 'строк в списке приглашённых');
+      h.ok(!inv.lim, 'у приглашённых остались лимиты гостей');
+
+      /* выбор доезжает до созданного вечера */
+      await h.click(h.page, '.grp[aria-label="Кто видит вечер"] .segm button', 1);
+      await h.click(h.page, '.grp[aria-label="Хранение"] .segm button', 1);
+      await h.sleep(250);
+      await h.click(h.page, '.ufoot .cta');
       await h.waitFor(() => !!document.querySelector('.okc'), 10000, 'экран «Готово»');
       const made = await h.page.evaluate(() => document.querySelector('.nv .done')?.innerText ?? '');
-      h.ok(/1 год/.test(made), `выбранное хранение не доехало до созданного вечера: ${made}`);
-      h.ok(/на карте города/.test(made), `выбранная видимость не доехала до созданного вечера: ${made}`);
+      h.ok(/1 год/.test(made), `выбранное хранение не доехало до «Готово»: ${made}`);
+      h.ok(/на карте города/.test(made), `видимость не доехала до «Готово»: ${made}`);
+      h.ok(/Только приглашённые/.test(made), `кто загружает не доехал до «Готово»: ${made}`);
       const saved = await h.page.evaluate(() => localStorage.getItem('ep.created') ?? '');
       h.ok(/"onMap":true/.test(saved), `вечер сохранён без карты: ${saved}`);
+      h.ok(/"access":"invited"/.test(saved), `в вечере не записан доступ: ${saved}`);
     },
   },
   {

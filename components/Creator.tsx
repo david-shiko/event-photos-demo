@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import Shell from './Shell';
 import Qr from './Qr';
 import Sheet from './Sheet';
@@ -13,16 +13,27 @@ const LINK = 'event.photos/s/mk7f2q';
 const STORE = { '90': '90 дней', '365': '1 год', inf: 'бессрочно' } as const;
 type Store = keyof typeof STORE;
 
+/* кто может загружать: четыре варианта одним списком вместо четырёх тумблеров */
+const ACCESS = [
+  { id: 'guests', title: 'Гости могут загружать', tag: 'по ссылке', hint: 'без аккаунта и приложения — кто открыл ссылку или QR' },
+  { id: 'invited', title: 'Только приглашённые', tag: 'список', hint: 'вы, фотограф и те, кому вы дали доступ' },
+  { id: 'request', title: 'Только по заявке', tag: 'вы одобряете', hint: 'гость просит доступ, вы подтверждаете одним тапом' },
+  { id: 'owner', title: 'Только вы и фотограф', tag: '', hint: 'гости смотрят галерею, но своих кадров не приносят' },
+] as const;
+type Access = (typeof ACCESS)[number]['id'];
+
 type Field = 'title' | 'venue';
 
 export default function Creator() {
   const router = useRouter();
   const [step, setStep] = useState<1 | 2>(1);
-  /* настройки вечера: то, что раньше было строчками-утверждениями */
-  const [guests, setGuests] = useState(true);
-  const [video, setVideo] = useState(true);
+  /* кто загружает и сколько принимаем: вместо прежних четырёх тумблеров */
+  const [access, setAccess] = useState<Access>('guests');
+  const [unit, setUnit] = useState<'min' | 'mb'>('min');
+  const [videoMin, setVideoMin] = useState(3);
+  const [videoMb, setVideoMb] = useState(500);
+  const [photoMb, setPhotoMb] = useState(25);
   const [originals, setOriginals] = useState(true);
-  const [code, setCode] = useState(false);
   /* по умолчанию вечер живёт по ссылке: карта — выбор, а не данность */
   const [vis, setVis] = useState<'link' | 'map'>('link');
   const [store, setStore] = useState<Store>('90');
@@ -59,6 +70,8 @@ export default function Creator() {
       cover: '/img/p4.jpg',
       window: timeLabel(when.from, when.to),
       onMap: vis === 'map',
+      access,
+      limits: access === 'guests' ? (unit === 'min' ? `видео до ${videoMin} мин` : `видео до ${videoMb} МБ`) : '',
       ...(at ?? {}),
     });
     setStep(2);
@@ -95,7 +108,7 @@ export default function Creator() {
           </Link>
         )}
         <span className="ttl">{step === 2 ? 'Готово' : 'Новый вечер'}</span>
-        <span className="act">{step === 2 ? '6391' : 'демо'}</span>
+        <span className="act">{step === 2 ? '6391' : 'шаг 1 из 2'}</span>
       </div>
 
       <div className="nv">
@@ -154,25 +167,134 @@ export default function Creator() {
                 </div>
               </div>
 
-              <button className="sw" onClick={() => setGuests(!guests)} aria-pressed={guests}>
-                <span className={`tg ${guests ? 'on' : ''}`}>
-                  <i />
-                </span>
-                <span className="tx">
-                  <b>Гости заливают свои кадры</b>
-                  <span>без аккаунта, по ссылке или QR</span>
-                </span>
-              </button>
+              <div className="grp" role="radiogroup" aria-label="Кто может загружать">
+                <div className="flb">Кто может загружать</div>
+                <div className="acc">
+                  {ACCESS.map((row) => (
+                    <Fragment key={row.id}>
+                      <button
+                        className="ar"
+                        role="radio"
+                        aria-checked={access === row.id}
+                        onClick={() => setAccess(row.id)}
+                      >
+                        <span className="dot" aria-hidden="true" />
+                        <span>
+                          <span className="t">
+                            {row.title}
+                            {row.tag && <i className="tag">{row.tag}</i>}
+                          </span>
+                          <span className="d">{row.hint}</span>
+                        </span>
+                      </button>
 
-              <button className="sw" onClick={() => setVideo(!video)} aria-pressed={video}>
-                <span className={`tg ${video ? 'on' : ''}`}>
-                  <i />
-                </span>
-                <span className="tx">
-                  <b>Видео от гостей</b>
-                  <span>до 2 минут на файл</span>
-                </span>
-              </button>
+                      {/* лимиты живут под тем вариантом, к которому относятся */}
+                      {access === row.id && row.id === 'guests' && (
+                        <div className="alim">
+                          <div className="lhead">
+                            <span className="flb">Что принимаем</span>
+                            <div className="segm sm" role="radiogroup" aria-label="Единица лимита">
+                              <button
+                                role="radio"
+                                aria-checked={unit === 'min'}
+                                className={unit === 'min' ? 'on' : ''}
+                                onClick={() => setUnit('min')}
+                              >
+                                Минуты
+                              </button>
+                              <button
+                                role="radio"
+                                aria-checked={unit === 'mb'}
+                                className={unit === 'mb' ? 'on' : ''}
+                                onClick={() => setUnit('mb')}
+                              >
+                                Мегабайты
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="lrow">
+                            <span>Видео до</span>
+                            <span className="stp">
+                              <button
+                                aria-label="Меньше видео"
+                                onClick={() =>
+                                  unit === 'min'
+                                    ? setVideoMin(Math.max(1, videoMin - 1))
+                                    : setVideoMb(Math.max(50, videoMb - 50))
+                                }
+                              >
+                                −
+                              </button>
+                              <b>{unit === 'min' ? `${videoMin} мин` : `${videoMb} МБ`}</b>
+                              <button
+                                aria-label="Больше видео"
+                                onClick={() =>
+                                  unit === 'min'
+                                    ? setVideoMin(Math.min(10, videoMin + 1))
+                                    : setVideoMb(Math.min(2000, videoMb + 50))
+                                }
+                              >
+                                +
+                              </button>
+                            </span>
+                          </div>
+
+                          <div className="lrow">
+                            <span>Фото до</span>
+                            <span className="stp">
+                              <button
+                                aria-label="Меньше фото"
+                                onClick={() => setPhotoMb(Math.max(5, photoMb - 5))}
+                              >
+                                −
+                              </button>
+                              <b>{photoMb} МБ</b>
+                              <button
+                                aria-label="Больше фото"
+                                onClick={() => setPhotoMb(Math.min(50, photoMb + 5))}
+                              >
+                                +
+                              </button>
+                            </span>
+                          </div>
+
+                          <div className="lhint">
+                            {unit === 'min'
+                              ? 'Длиннее — гость увидит отказ до загрузки, а не через час ожидания.'
+                              : '500 МБ — это примерно четыре минуты видео с телефона.'}
+                          </div>
+                        </div>
+                      )}
+
+                      {access === row.id && row.id === 'invited' && (
+                        <div className="alist">
+                          <div className="lhead">
+                            <span className="flb">Кто в списке</span>
+                            <span className="cnt">трое</span>
+                          </div>
+                          <div className="lrow p">
+                            <span className="av">В</span>
+                            <b>Вы</b>
+                            <span>владелец</span>
+                          </div>
+                          <div className="lrow p">
+                            <span className="av">С</span>
+                            <b>Саша</b>
+                            <span>фотограф</span>
+                          </div>
+                          <div className="lrow p">
+                            <span className="av add">+</span>
+                            <b>Добавить человека</b>
+                            <span>почта или телефон</span>
+                          </div>
+                          <div className="lhint">Смотреть по ссылке могут все. Загружать — только эти.</div>
+                        </div>
+                      )}
+                    </Fragment>
+                  ))}
+                </div>
+              </div>
 
               <button className="sw" onClick={() => setOriginals(!originals)} aria-pressed={originals}>
                 <span className={`tg ${originals ? 'on' : ''}`}>
@@ -181,16 +303,6 @@ export default function Creator() {
                 <span className="tx">
                   <b>Гости скачивают оригиналы</b>
                   <span>в полном размере, без вотермарки</span>
-                </span>
-              </button>
-
-              <button className="sw" onClick={() => setCode(!code)} aria-pressed={code}>
-                <span className={`tg ${code ? 'on' : ''}`}>
-                  <i />
-                </span>
-                <span className="tx">
-                  <b>Вход по коду</b>
-                  <span>ссылка просит четыре цифры с карточки</span>
                 </span>
               </button>
 
@@ -232,6 +344,11 @@ export default function Creator() {
                 </div>
                 <div className="p">
                   храним {STORE[store]} · {vis === 'map' ? 'на карте города' : 'только по ссылке'}
+                </div>
+                <div className="p">
+                  {access === 'guests'
+                    ? `загружают гости · ${unit === 'min' ? `видео до ${videoMin} мин` : `видео до ${videoMb} МБ`}`
+                    : ACCESS.find((x) => x.id === access)?.title}
                 </div>
               </div>
 
