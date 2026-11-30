@@ -5,14 +5,15 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import Shell from './Shell';
 import Qr from './Qr';
+import Sheet from './Sheet';
+import WhenSheet, { dayLabel, spanLabel, timeLabel } from './WhenSheet';
 import { saveCreated, useCopy } from '@/lib/client';
 
 const LINK = 'event.photos/s/mk7f2q';
-const DOW = ['четверг', 'пятница', 'суббота', 'воскресенье', 'понедельник', 'вторник', 'среда'];
 const STORE = { '90': '90 дней', '365': '1 год', inf: 'бессрочно' } as const;
 type Store = keyof typeof STORE;
 
-type Field = 'title' | 'venue' | 'date' | 'time';
+type Field = 'title' | 'venue';
 
 export default function Creator() {
   const router = useRouter();
@@ -28,9 +29,10 @@ export default function Creator() {
   const [f, setF] = useState<Record<Field, string>>({
     title: 'Свадьба Маши и Кости',
     venue: 'Лофт «Красный Октябрь»',
-    date: '12 декабря, суббота',
-    time: '19:00–02:00',
   });
+  /* дата и время — не текстом, а тем же листом «Когда», что на карте */
+  const [when, setWhen] = useState({ day: 12, from: 19 * 60, to: 2 * 60 });
+  const [pick, setPick] = useState(false);
   const { done, copy } = useCopy();
   /* точка с карты: держали палец там — вечер встанет туда же */
   const [at, setAt] = useState<{ lat: number; lng: number } | null>(null);
@@ -41,12 +43,10 @@ export default function Creator() {
     const [lat, lng] = raw.split(',').map(Number);
     if (Number.isFinite(lat) && Number.isFinite(lng)) setAt({ lat, lng });
     const near = q.get('near');
-    const day = q.get('day');
-    setF((prev) => ({
-      ...prev,
-      venue: near && near.trim() ? near : prev.venue,
-      date: day ? `${day}, ${DOW[Math.max(0, ['10 июля', '11 июля', '12 июля', '13 июля', '14 июля', '15 июля', '16 июля'].indexOf(day))]}` : prev.date,
-    }));
+    const day = Number((q.get('day') ?? '').split(' ')[0]);
+    setF((prev) => ({ ...prev, venue: near && near.trim() ? near : prev.venue }));
+    /* с карты приходит день: вечер встаёт на тот же день, время остаётся демо */
+    if (Number.isFinite(day) && day >= 1 && day <= 31) setWhen((w) => ({ ...w, day }));
   }, []);
 
   const create = () => {
@@ -55,9 +55,9 @@ export default function Creator() {
       code: '6391',
       title: f.title,
       venue: f.venue,
-      when: f.date,
+      when: dayLabel(when.day),
       cover: '/img/p4.jpg',
-      window: f.time,
+      window: timeLabel(when.from, when.to),
       onMap: vis === 'map',
       ...(at ?? {}),
     });
@@ -123,23 +123,13 @@ export default function Creator() {
                   </div>
                 )}
               </div>
-              <div className="two">
-                <div className="fld">
-                  <div className="flb">Дата</div>
-                  <input
-                    value={f.date}
-                    onChange={(e) => setF({ ...f, date: e.target.value })}
-                    aria-label="Дата"
-                  />
-                </div>
-                <div className="fld" style={{ width: 118 }}>
-                  <div className="flb">Время</div>
-                  <input
-                    value={f.time}
-                    onChange={(e) => setF({ ...f, time: e.target.value })}
-                    aria-label="Время"
-                  />
-                </div>
+              <div className="fld">
+                <div className="flb">Когда</div>
+                <button className="when" onClick={() => setPick(true)} aria-label="Дата и время">
+                  <span>{dayLabel(when.day)}</span>
+                  <b>{timeLabel(when.from, when.to)}</b>
+                </button>
+                <div className="fh">{spanLabel(when.from, when.to)} — длится вечер</div>
               </div>
 
               <div className="grp" role="radiogroup" aria-label="Кто видит вечер">
@@ -238,7 +228,7 @@ export default function Creator() {
               <div className="done">
                 <div className="n">{f.title}</div>
                 <div className="d">
-                  {f.venue} · {f.date} · {f.time}
+                  {f.venue} · {dayLabel(when.day)} · {timeLabel(when.from, when.to)}
                 </div>
                 <div className="p">
                   храним {STORE[store]} · {vis === 'map' ? 'на карте города' : 'только по ссылке'}
@@ -301,6 +291,20 @@ export default function Creator() {
           </>
         )}
       </div>
+
+      {pick && (
+        <Sheet still onClose={() => setPick(false)}>
+          <WhenSheet
+            day={when.day}
+            from={when.from}
+            to={when.to}
+            onApply={(day, from, to) => {
+              setWhen({ day, from, to });
+              setPick(false);
+            }}
+          />
+        </Sheet>
+      )}
     </Shell>
   );
 }

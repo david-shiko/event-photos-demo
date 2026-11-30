@@ -7,6 +7,11 @@
   --soft: #f0ece3;
   --chip: #f1ede4;
   --bg: #cfccc4;
+  /* мята колеса и листа «Когда»: карта и форма вечера берут один набор */
+  --mint: #43a37b;
+  --mint-dark: #23684b;
+  --mint-soft: #e8f3ec;
+  --mint-track: #e6efe9;
 }
 
 * { box-sizing: border-box; }
@@ -385,3 +390,199 @@ button { font-family: inherit; }
 }
 .cab .new .b .p { background: var(--ink); color: #fff; }
 .cab .new .b .s { background: var(--soft); color: #26282c; }
+
+/* ---------- колесо и лист «Когда»: общие для карты и формы вечера ---------- */
+/* ---------- календарь: те же даты месяцем ---------- */
+.calwrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 2px;
+}
+.calhead { display: flex; align-items: center; margin-bottom: 4px; }
+.calhead b { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+.calhead button {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mint-dark);
+  padding: 6px 0;
+  cursor: pointer;
+}
+.calmon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 0 6px;
+  /* месяц листается свайпом по заголовку; вертикаль отдаём листу */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.calmon b { flex: 1; text-align: center; font-size: 13px; font-weight: 650; }
+.calmon .monnav {
+  flex: none;
+  width: 34px;
+  height: 28px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: #5f5b52;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.calmon .monnav:disabled { color: #d8d3c8; cursor: default; }
+.caldow {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  font-size: 9.5px;
+  color: #a8a399;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 650;
+  text-align: center;
+  padding-bottom: 4px;
+}
+.calgrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  row-gap: 2px;
+  /* полосу по дням ведём пальцем: страница не должна перехватить жест */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.calgrid button {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  cursor: pointer;
+}
+.calgrid button:disabled { color: #cfcabe; cursor: default; }
+.calgrid button.on { background: var(--mint-soft); color: var(--mint-dark); font-weight: 650; }
+.calgrid button.on.s { background: var(--mint); color: #fff; font-weight: 700; border-radius: 10px 0 0 10px; }
+.calgrid button.on.e { background: var(--mint); color: #fff; font-weight: 700; border-radius: 0 10px 10px 0; }
+.calgrid button.on.s.e { border-radius: 10px; }
+/* время: два поля «с» и «по», правится одно — оно и подсвечено */
+.calpick { display: flex; align-items: stretch; gap: 6px; margin-top: 10px; }
+.calval {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: #f7f4ee;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.calval small {
+  font-size: 9.5px;
+  color: #a8a399;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 650;
+}
+.calval b { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.calval i {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 9.5px;
+  color: #a8a399;
+  white-space: nowrap;
+}
+.calval.on { border-color: var(--mint); background: var(--mint-soft); }
+.calval.on small, .calval.on i { color: var(--mint-dark); }
+.calval.on b { color: var(--mint-dark); }
+.caldash { align-self: center; color: #cfcabe; font-size: 12px; }
+.caldrums {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin-top: 6px;
+}
+/* выбранная строка приколота в середине: полоса не едет вместе с колесом */
+.caldrums::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 50%;
+  height: 34px;
+  transform: translateY(-50%);
+  border-radius: 10px;
+  background: rgba(67, 163, 123, 0.1);
+  pointer-events: none;
+}
+.ccolon { font-size: 20px; font-weight: 700; color: #b3ada2; padding-bottom: 2px; }
+
+/* барабан: крутится пальцем, в середине окна — выбранное */
+.drum {
+  position: relative;
+  flex: none;
+  width: 76px;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  padding: 0;
+  background: radial-gradient(ellipse at center, rgba(232, 243, 236, 0.85) 0%, rgba(232, 243, 236, 0) 72%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 26%, #000 74%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 26%, #000 74%, transparent);
+  outline: none;
+}
+.drum::-webkit-scrollbar { display: none; }
+.drum .dpad { display: block; height: 34px; }
+.drum button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 34px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #b3ada2;
+  cursor: pointer;
+  scroll-snap-align: center;
+}
+.drum button.on { color: var(--mint-dark); font-size: 21px; font-weight: 700; }
+.drum:focus-visible { outline: 2px solid var(--mint); outline-offset: -2px; border-radius: 12px; }
+.calbtns { display: flex; gap: 8px; margin-top: 10px; }
+.calbtns .cta { flex: 1; height: 42px; border-radius: 12px; font-size: 12.5px; }
+.calbtns .ghost { flex: none; height: 42px; padding: 0 14px; font-size: 12.5px; border-radius: 12px; }
+.calbtns .cta:disabled { opacity: 0.45; cursor: default; }
+.calhint { font-size: 10px; color: #a8a399; text-align: center; margin-top: 7px; }
+/* в июне и августе вечеров нет: вместо подсказки — дорога назад */
+.calhint.calback {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 10px;
+  color: var(--mint-dark);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 0;
+}
