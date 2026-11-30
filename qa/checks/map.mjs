@@ -158,8 +158,12 @@ export default [
   {
     name: 'окно: два края двигаются кружками',
     run: async (h) => {
-      await h.go('/');
-      await h.waitFor(() => !!document.querySelector('.rkn.r'), 15000, 'кружки окна');
+      /* окно в середине одних суток: слева и справа есть куда ехать, а край
+         останавливается на трёх часах — это правило одного дня, не двух */
+      await openDay(h, 1);
+      const l0 = await knobPoint(h.page, 'l');
+      h.ok(!!l0, 'нет левого кружка окна');
+      await dragFrom(h.page, l0.x, l0.y, 120);
       const a = await state(h.page);
       const right = await knobPoint(h.page, 'r');
       h.ok(!!right, 'нет правого кружка окна');
@@ -211,8 +215,8 @@ export default [
   {
     name: 'лента: удержание края возвращает вторые сутки',
     run: async (h) => {
-      await h.go('/');
-      await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
+      /* одни сутки целиком: вторые приезжают удержанием, а не стоят с открытия */
+      await openDay(h, 1);
       const a = await state(h.page);
       const right = await knobPoint(h.page, 'r');
       h.ok(!!right, 'нет правого кружка окна');
@@ -223,19 +227,18 @@ export default [
       h.eq(b.span, a.span + 1440, 'удержание растянуло окно не на сутки');
       h.eq(b.step, 360, 'на двух сутках шаг подписей не стал шестичасовым');
       h.eq(b.slots, 48, 'на двух сутках делений не 48');
-      h.ok(b.sumS.includes('28 ч'), `в строке выбора «${b.sumS}»`);
+      h.ok(b.sumS.includes('2 суток'), `в строке выбора «${b.sumS}»`);
     },
   },
   {
     name: 'лента: удержание края добавляет сутки без потолка',
     run: async (h) => {
-      await h.go('/');
-      await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
+      await openDay(h, 1);
       const right = await knobPoint(h.page, 'r');
       h.ok(!!right, 'нет правого кружка окна');
       await h.hold(right.x, right.y, 700);
       const two = await state(h.page);
-      h.eq(two.span, 28 * 60, 'после удержания окно не стало двухдневным');
+      h.eq(two.span, 48 * 60, 'после удержания окно не стало двухдневным');
       /* потолка 48 часов больше нет: второе удержание честно приносит третьи сутки */
       const knob = await knobPoint(h.page, 'r');
       h.ok(!!knob, 'нет правого кружка на двух сутках');
@@ -433,14 +436,14 @@ export default [
       await h.click(h.page, '.caldrums .drum:last-child button', 37);
       await h.sleep(400);
       const t = await h.page.evaluate(() => [...document.querySelectorAll('.calval b')].map((b) => b.textContent));
-      h.eq(t[0], '19:37', 'колесо не выбрало минуту начала');
+      h.eq(t[0], '16:37', 'колесо не выбрало минуту начала');
       await h.click(h.page, '.calbtns .cta');
       await h.sleep(900);
       const s = await state(h.page);
-      /* часы переезжают вместе с днями: те же 19:37–23:40, но 13–14 июля */
-      h.eq(s.from, 3 * 1440 + 19 * 60 + 37, 'применённое начало окна');
-      h.eq(s.to, 4 * 1440 + 23 * 60 + 40, 'применённый конец окна');
-      h.eq(s.sumS, '19:37–23:40 · 28 ч 3 мин', 'строка выбора после календаря');
+      /* часы переезжают вместе с днями: те же 16:37–04:00, но 13–14 июля */
+      h.eq(s.from, 3 * 1440 + 16 * 60 + 37, 'применённое начало окна');
+      h.eq(s.to, 4 * 1440 + 4 * 60, 'применённый конец окна');
+      h.eq(s.sumS, '16:37–04:00 · 11 ч 23 мин', 'строка выбора после календаря');
     },
   },
   {
@@ -595,8 +598,12 @@ export default [
       await h.go('/');
       await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
       const a = await state(h.page);
-      h.eq(a.sumB, '11 июля, пт', 'в строке выбора нет даты');
-      h.eq(a.sumS, '19:40–23:40 · 4 ч', 'в строке выбора часы и длина окна');
+      /* открытие и сброс — окно вокруг «сейчас»: шесть часов назад и шесть вперёд,
+         края по целым часам, чтобы кружки стояли на делениях ленты */
+      h.eq(a.sumB, '11–12 июля, пт–сб', 'в строке выбора нет даты');
+      h.eq(a.sumS, '16:00–04:00 · 12 ч', 'в строке выбора часы и длина окна');
+      h.eq(a.from % 60, 0, `левый край не на целом часе: ${a.from}`);
+      h.eq(a.to % 60, 0, `правый край не на целом часе: ${a.to}`);
       h.ok(a.reset, 'в строке выбора нет сброса');
       /* три полосы снизу вверх по порядку: дни, что выбрано, лента */
       const order = await h.page.evaluate(() =>
@@ -615,9 +622,13 @@ export default [
       await h.click(h.page, '.msum .rst');
       await h.sleep(700);
       const c = await state(h.page);
-      h.eq(c.sumB, '11 июля, пт', 'сброс вернул не ту дату');
-      h.eq(c.sumS, '19:40–23:40 · 4 ч', 'сброс вернул не то окно');
-      h.ok(c.sumB.includes('11 июля'), `сброс вернул не 11 июля: «${c.sumB}»`);
+      /* сброс возвращает ровно то окно, с которым карта открылась */
+      h.eq(c.from, a.from, 'сброс вернул не то начало окна');
+      h.eq(c.to, a.to, 'сброс вернул не тот конец окна');
+      h.eq(c.sumB, a.sumB, 'сброс вернул не ту дату');
+      h.eq(c.sumS, a.sumS, 'сброс вернул не то окно');
+      h.eq(c.from % 60, 0, `сброс поставил левый край не на час: ${c.from}`);
+      h.eq(c.to % 60, 0, `сброс поставил правый край не на час: ${c.to}`);
     },
   },
   {
