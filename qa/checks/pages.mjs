@@ -343,6 +343,12 @@ export default [
       /* видео называется в счёте словами, а на превью не выделяется */
       h.ok(list.counts.some((t) => /\/\s*\d+ видео/.test(t)), `видео нет в счёте: ${list.counts.join(' | ')}`);
       h.eq(list.marks, 0, 'видео снова выделено значком на превью');
+      /* короткое имя — одна строка текста, длинное — две: имя со статусом, под ним время и счёт */
+      const lines = await h.page.$$eval('.rwho .hd', (els) =>
+        els.map((el) => Math.round(el.getBoundingClientRect().height)),
+      );
+      h.ok(lines.some((n) => n < 24), `короткое имя не уложилось в одну строку: ${lines.join(', ')}`);
+      h.ok(lines.some((n) => n > 28), `длинное имя не переносится: ${lines.join(', ')}`);
       /* по умолчанию отмечено всё: чаще всего пачка принимается целиком */
       await h.click(h.page, '.rwho', 0);
       await h.waitFor(() => document.querySelectorAll('.gt').length > 0, 8000, 'кадры гостя');

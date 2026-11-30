@@ -27,21 +27,21 @@ export default function ReviewList({
         const v = videos(p);
         return (
           <button className="rwho" key={p.id} onClick={() => onOpen(p.id)}>
-            <span className="nm">
+            <span className="hd">
               <b>{p.name}</b>
               <span className="st">{p.status}</span>
+              <span className="mt">
+                {p.time} · {frames(p.files.length)}
+                {v > 0 && (
+                  <>
+                    {' '}
+                    <i>/</i> {v} видео
+                  </>
+                )}
+              </span>
               <span className="ch" aria-hidden="true">
                 ›
               </span>
-            </span>
-            <span className="mt">
-              {p.time} · {frames(p.files.length)}
-              {v > 0 && (
-                <>
-                  {' '}
-                  <i>/</i> {v} видео
-                </>
-              )}
             </span>
             <span className="strip">
               {p.files.slice(0, 4).map((f, i) => (
