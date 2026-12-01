@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Lightbox from './Lightbox';
+import PaySheet, { type PayKind } from './PaySheet';
 import Qr from './Qr';
 import PreEvent from './PreEvent';
 import Shell from './Shell';
@@ -30,6 +31,8 @@ export default function EventView({ id }: { id: string }) {
   /* лайтбокс листает кадры своей секции: рядом с кадром именно то, что гость видел */
   const [lb, setLb] = useState<{ sec: number; at: number } | null>(null);
   const [sheet, setSheet] = useState(false);
+  /* что человек покупает: вечер, момент или выбранные кадры */
+  const [pay, setPay] = useState<PayKind | null>(null);
   /* PNG того же QR: кнопка «Скачать» не должна вести в чужой файл */
   const [qrPng, setQrPng] = useState<string | null>(null);
   /* кадры, которые гость правда залил: лежат в IndexedDB, а не в памяти вкладки */
@@ -99,6 +102,7 @@ export default function EventView({ id }: { id: string }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (lb) setLb(null);
+      else if (pay) setPay(null);
       else if (sheet) setSheet(false);
       else if (selecting) {
         setSelecting(false);
@@ -107,7 +111,7 @@ export default function EventView({ id }: { id: string }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [lb, sheet, selecting]);
+  }, [lb, pay, sheet, selecting]);
 
   const toggle = (id: number) =>
     setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -127,11 +131,10 @@ export default function EventView({ id }: { id: string }) {
     setPicked((prev) => (prev.includes(id) ? prev : [...prev, id]));
   };
 
-  /* выбранное скачивается: по файлу на кадр, без сервера */
-  const savePicked = () => {
-    photos
-      .filter((p) => picked.includes(p.id))
-      .forEach((p, i) => {
+  /* скачивание: по файлу на кадр, без сервера. Серия длинная, поэтому 120 мс между
+     файлами — иначе браузер режет очередь и часть кадров теряется */
+  const savePhotos = (list: Photo[]) => {
+    list.forEach((p, i) => {
         setTimeout(() => {
           const a = document.createElement('a');
           a.href = p.img;
@@ -213,6 +216,9 @@ export default function EventView({ id }: { id: string }) {
             {people(event.sources)}
           </Link>{' '}
           · {guestCount} принесли гости
+          <button className="dl" onClick={() => setPay({ type: 'evening' })}>
+            Скачать
+          </button>
         </div>
 
         <EventSections
@@ -221,6 +227,7 @@ export default function EventView({ id }: { id: string }) {
           picked={picked}
           onTap={tap}
           onLong={long}
+          onBuy={(i) => setPay({ type: 'moment', name: moments[i].label, frames: moments[i].count })}
         />
       </div>
 
@@ -236,13 +243,45 @@ export default function EventView({ id }: { id: string }) {
           >
             Готово
           </button>
-          <button className="primary" disabled={picked.length === 0} onClick={savePicked}>
+          <button
+            className="primary"
+            disabled={picked.length === 0}
+            onClick={() => setPay({ type: 'basket', count: picked.length })}
+          >
             Скачать {picked.length || ''}
           </button>
         </div>
       )}
 
-      {lb && <Lightbox photos={moments[lb.sec].photos} start={lb.at} onClose={() => setLb(null)} />}
+      {lb && (
+        <Lightbox
+          photos={moments[lb.sec].photos}
+          start={lb.at}
+          onClose={() => setLb(null)}
+          onBuy={() => setPay({ type: 'basket', count: 1 })}
+        />
+      )}
+
+      {pay && (
+        <PaySheet
+          kind={pay}
+          eventTitle={event.title}
+          eventDate={event.date}
+          eventFrames={photos.length}
+          moments={moments.length}
+          early
+          onClose={() => setPay(null)}
+          onDownload={() => {
+            const list =
+              pay.type === 'evening'
+                ? photos
+                : pay.type === 'moment'
+                  ? (moments.find((m) => m.label === pay.name)?.photos ?? [])
+                  : photos.filter((p) => picked.includes(p.id));
+            savePhotos(list);
+          }}
+        />
+      )}
 
       {sheet && (
         <>
