@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Lightbox from './Lightbox';
 import PaySheet, { type PayKind } from './PaySheet';
+import { framePrice } from '@/lib/pricing';
 import Qr from './Qr';
 import PreEvent from './PreEvent';
 import Shell from './Shell';
@@ -259,6 +260,7 @@ export default function EventView({ id }: { id: string }) {
           start={lb.at}
           onClose={() => setLb(null)}
           onBuy={() => setPay({ type: 'basket', count: 1 })}
+          priceLabel={`${framePrice(true)} ₽`}
         />
       )}
 

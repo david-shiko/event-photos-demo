@@ -382,8 +382,15 @@
 
 /* Скачивание платное: чёрная кнопка у счётчиков — весь вечер,
    белая у названия секции — этот момент. */
+.estats {
+  position: relative;
+}
+/* кнопка висит на строке счётчиков, а не растягивает её: иначе съезжает вся сетка */
 .estats .dl {
-  margin-left: auto;
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
   height: 24px;
   padding: 0 9px;
   border-radius: 7px;
@@ -396,16 +403,16 @@
   letter-spacing: -0.01em;
 }
 .esh .dl {
-  height: 24px;
-  padding: 0 9px;
+  align-self: center;
+  height: 20px;
+  padding: 0 8px;
   border-radius: 7px;
   background: #fffdfa;
   color: #16181c;
   border: 1px solid #e3ded4;
   font: inherit;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 650;
-  margin-left: 8px;
 }
 
 /* Лист оплаты */
