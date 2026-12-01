@@ -285,7 +285,7 @@ export default function Creator() {
               </button>
 
               <div className="grp" aria-label="Хранение">
-                <div className="flb">Сколько храним</div>
+                <div className="flb">Срок хранения</div>
                 <div className="keep">
                   <span className={`stp ${forever ? 'off' : ''}`}>
                     <button

@@ -631,7 +631,7 @@ export default [
       }));
       h.ok(wheel.items >= 300, `в колесе мало дней: ${wheel.items}`);
       h.eq(wheel.cur, '70 дней', 'колесо встало на выбранный срок');
-      h.ok(/Готово · 70 дней/.test(wheel.cta), `кнопка колеса: ${wheel.cta}`);
+      h.eq(wheel.cta, 'Готово', 'кнопка колеса');
       await h.click(h.page, '.scrim');
       await h.sleep(350);
 

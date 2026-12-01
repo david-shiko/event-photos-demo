@@ -312,8 +312,8 @@ button { font-family: inherit; }
   flex: none; margin: 10px 14px 0; background: #eef4ea; border-radius: 11px; padding: 10px 12px;
   font-size: 11px; color: #34563f; line-height: 1.45;
 }
-.ufoot { flex: none; padding: 12px 14px 16px; border-top: 1px solid var(--line); margin-top: auto; }
-.ufoot .sum { font-size: 11.5px; color: var(--mut); text-align: center; margin-bottom: 8px; }
+.ufoot { flex: none; padding: 16px 14px 16px; margin-top: auto; }
+.ufoot .sum { font-size: 11.5px; color: var(--mut); text-align: center; margin-bottom: 17px; }
 /* Начало экрана: рамка выбора и галерея под ней прокручиваются вместе,
    иначе на коротком экране кадры уезжают за край без всякой прокрутки. */
 .upl .uinit { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 12px; }

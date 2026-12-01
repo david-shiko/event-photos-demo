@@ -6,7 +6,7 @@
   flex-direction: column;
 }
 
-.nv .pad { padding: 2px 16px 18px; overflow-y: auto; flex: 1; }
+.nv .pad { padding: 2px 16px 0; overflow-y: auto; flex: 1; }
 
 .nv .fh { font-size: 10.5px; color: var(--mut); margin-top: 4px; }
 
@@ -315,13 +315,15 @@
 .nv .av.add { background: none; border: 1px dashed #c9c3b7; color: #8d8a83; font-size: 14px; }
 
 /* срок хранения: одно окно с днями, рядом отдельная кнопка «Бессрочно» */
-.nv .keep { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; }
-/* окно с днями живёт по содержимому: плюс и минус рядом с числом, а не по краям строки */
-.nv .keep .stp { flex: none; }
+/* срок хранения одной строкой: подпись слева, дни и «Бессрочно» делят остаток поровну */
+.nv .grp[aria-label="Хранение"] { display: flex; align-items: center; gap: 10px; margin-top: 18px; }
+.nv .grp[aria-label="Хранение"] .flb { flex: none; }
+.nv .keep { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 8px; flex: 1; }
+.nv .keep .stp { min-width: 0; }
 .nv .stp.off { opacity: 0.45; }
 .nv .stp .dwin {
-  flex: none;
-  min-width: 84px;
+  flex: 1;
+  min-width: 0;
   padding: 0 4px;
   height: 30px;
   border: 0;
@@ -334,7 +336,7 @@
   cursor: pointer;
 }
 .nv .forever {
-  flex: none;
+  min-width: 0;
   height: 32px;
   padding: 0 12px;
   border: 1px solid var(--line);

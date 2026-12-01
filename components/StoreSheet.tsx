@@ -22,7 +22,7 @@ export default function StoreSheet({ keep, onApply }: Props) {
   return (
     <div className="calwrap ksheet">
       <div className="calhead">
-        <b>Сколько храним</b>
+        <b>Срок хранения</b>
       </div>
 
       <div className="kwheel">
@@ -35,11 +35,9 @@ export default function StoreSheet({ keep, onApply }: Props) {
         />
       </div>
 
-      <div className="khint">потом файлы удалим — продлить можно в кабинете</div>
-
       <div className="calbtns">
         <button className="cta" onClick={() => onApply(d)}>
-          Готово · {daysWord(d)}
+          Готово
         </button>
       </div>
     </div>
