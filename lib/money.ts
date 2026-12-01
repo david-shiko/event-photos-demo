@@ -1,7 +1,7 @@
 /*
  * Деньги кабинета. Одна арифметика на все экраны: выручка с гостей делится
  * 40 / 40 / 20 — фотограф, организатор, сервис. Ни одна цифра не пишется руками:
- * карточка вечера, итог месяца и остаток к выплате считаются из одного источника.
+ * карточка месяца, итог за всё время и остаток к выплате считаются из месяцев.
  */
 
 import { plural } from './data';
@@ -20,29 +20,46 @@ export const organizerShare = (revenue: number) => Math.round(revenue * SPLIT.or
 export const serviceShare = (revenue: number) =>
   revenue - authorShare(revenue) - organizerShare(revenue);
 
-/** Заработано за всё время и уже выплачено. Остаток к выплате — их разность. */
-export const lifetime = { earned: 12_940, paidOut: 11_236 } as const;
+export type MoneyMonth = {
+  id: string;
+  revenue: number;
+  orders: number;
+  /** дата выплаты за этот месяц */
+  pay: string;
+  /** выплата уже прошла */
+  done: boolean;
+};
 
-/** Ближайшая выплата: раз в месяц на карту. Реквизиты стоят в строке выплаты. */
-export const payout = { date: '2 декабря', card: '•• 4417', bank: 'Т-Банк' } as const;
-
-export const payoutLeft = lifetime.earned - lifetime.paidOut;
-
-export const orders = (n: number) => `${n} ${plural(n, 'заказ', 'заказа', 'заказов')}`;
-
-export type EventMoney = { orders: number; revenue: number };
-
-/** Итог месяца: заказы и выручка складываются по вечерам, доли считаются от суммы. */
-export function monthMoney(events: ReadonlyArray<EventMoney>) {
-  const revenue = events.reduce((s, e) => s + e.revenue, 0);
-  const count = events.reduce((s, e) => s + e.orders, 0);
+/** Карточка одного месяца: четыре строки и три доли, всё от одной выручки. */
+export function monthMoney(m: MoneyMonth) {
   return {
-    revenue,
-    orders: count,
-    author: authorShare(revenue),
-    organizer: organizerShare(revenue),
-    service: serviceShare(revenue),
+    revenue: m.revenue,
+    orders: m.orders,
+    author: authorShare(m.revenue),
+    organizer: organizerShare(m.revenue),
+    service: serviceShare(m.revenue),
     /** Средний чек: одна цифра, по которой видно, сколько приносит гость. */
-    avg: count ? Math.round(revenue / count) : 0,
+    avg: m.orders ? Math.round(m.revenue / m.orders) : 0,
   };
 }
+
+/** Месяц, за который выплата ещё не пришла. */
+export const currentMonth = (months: ReadonlyArray<MoneyMonth>) =>
+  months[months.length - 1];
+
+/** Заработано — сумма долей всех месяцев; выплачено — всех, кроме последнего. */
+export function lifetime(months: ReadonlyArray<MoneyMonth>) {
+  const shares = months.map((m) => authorShare(m.revenue));
+  const earned = shares.reduce((s, v) => s + v, 0);
+  return { earned, paidOut: earned - authorShare(currentMonth(months).revenue) };
+}
+
+/** К выплате — доля последнего месяца, а не отдельная цифра из воздуха. */
+export const payoutLeft = (months: ReadonlyArray<MoneyMonth>) =>
+  authorShare(currentMonth(months).revenue);
+
+/** Реквизиты выплаты: одна карта на все месяцы. */
+export const CARD = { card: '•• 4417', bank: 'Т-Банк' } as const;
+
+export const orders = (n: number) => `${n} ${plural(n, 'заказ', 'заказа', 'заказов')}`;
+export const months = (n: number) => `${n} ${plural(n, 'месяц', 'месяца', 'месяцев')}`;

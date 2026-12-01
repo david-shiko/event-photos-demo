@@ -9,7 +9,13 @@ const num = (s) => Number(String(s ?? '').replace(/[^\d]/g, ''));
 const moneyRows = (h) =>
   h.page.evaluate(() =>
     [...document.querySelectorAll('.cab .money .mr')].map((r) => ({
-      label: (r.querySelector('span')?.childNodes[0]?.textContent ?? '').trim(),
+      /* подпись — только текстовые узлы: <small> с реквизитами в неё не входит */
+      label: [...(r.querySelector('span')?.childNodes ?? [])]
+        .filter((n) => n.nodeType === 3)
+        .map((n) => n.textContent)
+        .join('')
+        .replace(/\s+/g, ' ')
+        .trim(),
       value: (r.querySelector('b')?.textContent ?? '').trim(),
     })),
   );
@@ -88,23 +94,59 @@ export default [
     },
   },
   {
-    name: 'деньги: «оплачено за вечер» ушло, цена нового вечера — одна на двух экранах',
+    name: 'деньги: плашка «Создать вечер» без цены, гигабайт и сроков',
     run: async (h) => {
       await h.go('/photographer/');
       await h.waitFor(() => !!document.querySelector('.cab .pay'), 15000, 'плашка нового вечера');
-      const cab = await h.page.evaluate(() => ({
-        text: document.querySelector('.cab')?.innerText.replace(/\s+/g, ' ') ?? '',
-        plate: document.querySelector('.cab .pay .t')?.textContent ?? '',
+      const plate = await h.page.$eval('.cab .pay', (el) => el.innerText.replace(/\s+/g, ' ').trim());
+      h.ok(/Создать вечер/.test(plate), `нет кнопки создания вечера: ${plate}`);
+      h.ok(!/₽/.test(plate), `в плашке осталась цена: ${plate}`);
+      h.ok(!/ГБ|дней/.test(plate), `в плашке остались гигабайты и сроки: ${plate}`);
+      const cab = await h.page.$eval('.cab', (el) => el.innerText.replace(/\s+/g, ' '));
+      h.ok(!/оплачено/.test(cab), 'в кабинете осталось «690 ₽ оплачено» за вечер');
+    },
+  },
+  {
+    name: 'деньги: пилюля месяца меняет карточку и плитку',
+    run: async (h) => {
+      await h.go('/photographer/');
+      await h.waitFor(() => !!document.querySelector('.cab .mpick'), 15000, 'пилюля месяца');
+      const first = await h.page.$eval('.cab .mpick', (el) => el.innerText.trim());
+      h.eq(first, 'ноябрь', 'по умолчанию открыт не тот месяц, за который не заплатили');
+      await h.click(h.page, '.cab .mpick');
+      await h.waitFor(() => !!document.querySelector('.sheet .mgrid'), 6000, 'сетка месяцев');
+      const grid = await h.page.$eval('.sheet .mgrid', (el) => ({
+        all: el.querySelectorAll('.mcell').length,
+        enabled: el.querySelectorAll('.mcell:not([disabled])').length,
       }));
-      h.ok(!/оплачено/.test(cab.text), 'в кабинете осталось «690 ₽ оплачено» за вечер');
-      const onPlate = num(cab.plate);
-      h.ok(onPlate > 0, `в плашке нет цены вечера: ${cab.plate}`);
-      /* цена вечера — одно число на весь продукт: кабинет не может продавать по одной,
-         а форма брать другую */
-      await h.go('/new/');
-      await h.waitFor(() => !!document.querySelector('.cta'), 15000, 'форма вечера');
-      const onForm = num(await h.page.$eval('.cta', (el) => el.textContent ?? ''));
-      h.eq(onForm, onPlate, 'кабинет и форма называют разную цену вечера');
+      h.eq(grid.all, 12, 'в календаре не двенадцать месяцев');
+      h.eq(grid.enabled, 9, 'выбираемых месяцев не девять');
+      /* октябрь — десятый в году и девятый по счёту с марта */
+      await h.click(h.page, '.sheet .mcell', 9);
+      await h.waitFor(() => !document.querySelector('.sheet .mgrid'), 6000, 'лист не закрылся');
+      const rows = await moneyRows(h);
+      const value = (re) => num(rows.find((r) => re.test(r.label))?.value);
+      h.eq(value(/Выручка с гостей/), 3490, 'у октября не своя выручка');
+      const tile = num(await h.page.$eval('.cab .nums .c .v', (el) => el.textContent ?? ''));
+      h.eq(tile, 3490, 'плитка не переключилась вместе с карточкой');
+      const label = rows.find((r) => /Выплач/.test(r.label))?.label ?? '';
+      h.ok(/^Выплачено 2 ноября/.test(label), `у прошедшего месяца выплата не помечена как сделанная: ${label}`);
+      h.eq(value(/^Выплачено/), 1396, 'выплата октября не равна доле октября');
+    },
+  },
+  {
+    name: 'деньги: месяцы без денег не выбираются',
+    run: async (h) => {
+      await h.go('/photographer/');
+      await h.waitFor(() => !!document.querySelector('.cab .mpick'), 15000, 'пилюля месяца');
+      await h.click(h.page, '.cab .mpick');
+      await h.waitFor(() => !!document.querySelector('.sheet .mgrid'), 6000, 'сетка месяцев');
+      const off = await h.page.$$eval('.sheet .mcell[disabled]', (els) =>
+        els.map((el) => el.textContent?.trim() ?? ''),
+      );
+      h.eq(off.join(','), 'январь,февраль,декабрь', 'погашены не те месяцы');
+      const sum = await h.page.$eval('.sheet .msum', (el) => el.innerText.replace(/\s+/g, ' '));
+      h.ok(/9 месяцев, 12 940 ₽/.test(sum), `подпись под календарём: ${sum}`);
     },
   },
 ];

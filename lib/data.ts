@@ -734,6 +734,28 @@ export const cabinet = {
   ],
 };
 
+/**
+ * Деньги по месяцам: выручка с гостей и число заказов. Кабинет начал считать с марта.
+ * Сумма долей девяти месяцев — «заработано всего», без единой цифры в разметке.
+ */
+export const moneyMonths = [
+  { id: 'март', revenue: 3400, orders: 36, pay: '2 апреля', done: true },
+  { id: 'апрель', revenue: 3600, orders: 38, pay: '2 мая', done: true },
+  { id: 'май', revenue: 3800, orders: 40, pay: '2 июня', done: true },
+  { id: 'июнь', revenue: 3400, orders: 36, pay: '2 июля', done: true },
+  { id: 'июль', revenue: 3500, orders: 37, pay: '2 августа', done: true },
+  { id: 'август', revenue: 3600, orders: 38, pay: '2 сентября', done: true },
+  { id: 'сентябрь', revenue: 3300, orders: 35, pay: '2 октября', done: true },
+  { id: 'октябрь', revenue: 3490, orders: 37, pay: '2 ноября', done: true },
+  { id: 'ноябрь', revenue: 4260, orders: 45, pay: '2 декабря', done: false },
+];
+
+/** Все двенадцать месяцев года: в выборе видны и те, за которые денег ещё нет. */
+export const MONTHS = [
+  'январь', 'февраль', 'март', 'апрель', 'май', 'июнь',
+  'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь',
+];
+
 /** Итоги месяца считаются из вечеров, а не пишутся руками: иначе цифры расходятся с экраном вечера. */
 export const cabinetTotals = {
   views: cabinet.events.reduce((s, e) => s + e.views, 0),

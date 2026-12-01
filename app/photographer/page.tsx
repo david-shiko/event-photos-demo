@@ -3,15 +3,17 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import Shell from '@/components/Shell';
-import { asset, cabinet, cabinetTotals, frames, sources } from '@/lib/data';
+import { MONTHS, asset, cabinet, cabinetTotals, frames, moneyMonths, sources } from '@/lib/data';
 import { readCreated, type Created } from '@/lib/client';
 import { pending } from '@/lib/review';
 import {
+  CARD,
   authorShare,
+  currentMonth,
   lifetime,
   monthMoney,
+  months as monthWord,
   orders as orderCount,
-  payout,
   payoutLeft,
   rub,
 } from '@/lib/money';
@@ -20,11 +22,18 @@ export default function Page() {
   const [created, setCreated] = useState<Created[]>([]);
   const [report, setReport] = useState(false);
   const [saved, setSaved] = useState(false);
+  /* месяц выбирается пилюлей в карточке денег; по умолчанию — тот, за который не заплатили */
+  const [monthId, setMonth] = useState(currentMonth(moneyMonths).id);
+  const [picker, setPicker] = useState(false);
 
   useEffect(() => setCreated(readCreated()), []);
 
-  /* итог месяца считается из вечеров: цифра в карточке и в плитке не расходятся */
-  const m = monthMoney(cabinet.events);
+  const cur = currentMonth(moneyMonths);
+  const active = moneyMonths.find((x) => x.id === monthId) ?? cur;
+  const m = monthMoney(active);
+  const life = lifetime(moneyMonths);
+  /* у прошедшего месяца выплата уже прошла и равна его доле; у текущего — остаток */
+  const paid = active.done ? m.author : payoutLeft(moneyMonths);
 
   const downloadCsv = () => {
     const rows = [
@@ -33,15 +42,16 @@ export default function Page() {
       ['кадров в вечерах', String(cabinetTotals.frames)],
       ['скачали файлов', String(cabinetTotals.downloads)],
       ['кадров принесли гости', String(cabinetTotals.guests)],
+      ['месяц', active.id],
       ['заказов от гостей', String(m.orders)],
       ['выручка с гостей, ₽', String(m.revenue)],
       ['сервис 20 %, ₽', String(m.service)],
       ['ваша доля 40 %, ₽', String(m.author)],
       ['организатору 40 %, ₽', String(m.organizer)],
       ['средний чек, ₽', String(m.avg)],
-      [`выплата ${payout.date}, ₽`, String(payoutLeft)],
-      ['заработано всего с марта, ₽', String(lifetime.earned)],
-      ['выплачено за это время, ₽', String(lifetime.paidOut)],
+      [`${active.done ? 'выплачено' : 'выплата'} ${active.pay}, ₽`, String(paid)],
+      ['заработано всего с марта, ₽', String(life.earned)],
+      ['выплачено за это время, ₽', String(life.paidOut)],
     ];
     const csv = '\ufeff' + rows.map((r) => r.join(';')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -99,7 +109,23 @@ export default function Page() {
         </div>
 
         <div className="money">
-          <div className="mh">Деньги · {cabinet.month}</div>
+          <div className="mh">
+            <span>Деньги</span>
+            <button
+              className="mpick"
+              onClick={() => setPicker(true)}
+              aria-label={`Месяц: ${active.id}. Выбрать другой`}
+            >
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+                <rect x="2.3" y="3.6" width="11.4" height="10.1" rx="2.2" />
+                <path d="M2.6 6.7h10.8M5.4 2v2.6M10.6 2v2.6" />
+              </svg>
+              <span>{active.id}</span>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+                <path d="M5 6.6l3 3 3-3" />
+              </svg>
+            </button>
+          </div>
           <div className="mr">
             <span>Заказов от гостей</span>
             <b>{m.orders}</b>
@@ -122,21 +148,23 @@ export default function Page() {
           </div>
           <div className="mr payout">
             <span>
-              Выплата {payout.date}
-              <small>
-                на карту {payout.card} · {payout.bank}
-              </small>
+              {active.done ? `Выплачено ${active.pay}` : `Выплата ${active.pay}`}
+              {!active.done && (
+                <small>
+                  на карту {CARD.card} · {CARD.bank}
+                </small>
+              )}
             </span>
-            <b>{rub(payoutLeft)}</b>
+            <b>{rub(paid)}</b>
           </div>
           <div className="mlife">
             <div className="mr">
               <span>Заработано всего с марта</span>
-              <b>{rub(lifetime.earned)}</b>
+              <b>{rub(life.earned)}</b>
             </div>
             <div className="mr">
               <span>Выплачено за это время</span>
-              <b>{rub(lifetime.paidOut)}</b>
+              <b>{rub(life.paidOut)}</b>
             </div>
           </div>
         </div>
@@ -229,11 +257,8 @@ export default function Page() {
           </Link>
         ))}
 
+        {/* вечер создаётся одной кнопкой: ни цены, ни гигабайт, ни сроков */}
         <div className="pay">
-          <div className="t">Новый вечер — 690 ₽</div>
-          <div className="d">
-            До 40 ГБ, 90 дней, видео 1080p, отчёт охвата. Первый вечер в сервисе бесплатно.
-          </div>
           <div className="b">
             <Link className="p" href="/new/">
               Создать вечер
@@ -271,7 +296,7 @@ export default function Page() {
             </div>
             <div className="reph">
               Это то, чего нет в ссылке на облако: видно, сколько гостей дошло до кадров и сколько
-              файлов забрали. Деньги — в карточке «Деньги · {cabinet.month}».
+              файлов забрали. Деньги — в карточке «Деньги».
             </div>
             <div className="row2">
               <button className={`ghost2 ${saved ? 'on' : ''}`} onClick={downloadCsv}>
@@ -280,6 +305,37 @@ export default function Page() {
               <button className="primary" onClick={() => setReport(false)}>
                 Закрыть
               </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {picker && (
+        <>
+          <button className="scrim" onClick={() => setPicker(false)} aria-label="Закрыть" />
+          <div className="sheet pick">
+            <div className="grab" />
+            <div className="st">Выбрать месяц</div>
+            <div className="mgrid">
+              {MONTHS.map((name) => {
+                const has = moneyMonths.some((x) => x.id === name);
+                return (
+                  <button
+                    key={name}
+                    className={`mcell${name === active.id ? ' on' : ''}${has ? '' : ' off'}`}
+                    disabled={!has}
+                    onClick={() => {
+                      setMonth(name);
+                      setPicker(false);
+                    }}
+                  >
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="msum">
+              деньги идут с марта — {monthWord(moneyMonths.length)}, {rub(life.earned)}
             </div>
           </div>
         </>
