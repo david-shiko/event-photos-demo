@@ -698,6 +698,9 @@ export const cabinet = {
       views: 214,
       downloads: 61,
       note: '',
+      /** заказы гостей за кадры этого вечера; выручка ≤ заказы × цена вечера */
+      orders: 12,
+      revenue: 1380,
       img: asset('/img/vp2.jpg'),
     },
     {
@@ -710,6 +713,8 @@ export const cabinet = {
       views: 95,
       downloads: 27,
       note: '',
+      orders: 33,
+      revenue: 2880,
       img: asset('/img/vl3.jpg'),
     },
     {
@@ -722,6 +727,8 @@ export const cabinet = {
       views: 0,
       downloads: 0,
       note: 'ссылка ещё не создана',
+      orders: 0,
+      revenue: 0,
       img: asset('/img/p4.jpg'),
     },
   ],

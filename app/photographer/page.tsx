@@ -6,6 +6,15 @@ import Shell from '@/components/Shell';
 import { asset, cabinet, cabinetTotals, frames, sources } from '@/lib/data';
 import { readCreated, type Created } from '@/lib/client';
 import { pending } from '@/lib/review';
+import {
+  authorShare,
+  lifetime,
+  monthMoney,
+  orders as orderCount,
+  payout,
+  payoutLeft,
+  rub,
+} from '@/lib/money';
 
 export default function Page() {
   const [created, setCreated] = useState<Created[]>([]);
@@ -14,6 +23,9 @@ export default function Page() {
 
   useEffect(() => setCreated(readCreated()), []);
 
+  /* итог месяца считается из вечеров: цифра в карточке и в плитке не расходятся */
+  const m = monthMoney(cabinet.events);
+
   const downloadCsv = () => {
     const rows = [
       ['показатель', 'значение'],
@@ -21,6 +33,15 @@ export default function Page() {
       ['кадров в вечерах', String(cabinetTotals.frames)],
       ['скачали файлов', String(cabinetTotals.downloads)],
       ['кадров принесли гости', String(cabinetTotals.guests)],
+      ['заказов от гостей', String(m.orders)],
+      ['выручка с гостей, ₽', String(m.revenue)],
+      ['сервис 20 %, ₽', String(m.service)],
+      ['ваша доля 40 %, ₽', String(m.author)],
+      ['организатору 40 %, ₽', String(m.organizer)],
+      ['средний чек, ₽', String(m.avg)],
+      [`выплата ${payout.date}, ₽`, String(payoutLeft)],
+      ['заработано всего с марта, ₽', String(lifetime.earned)],
+      ['выплачено за это время, ₽', String(lifetime.paidOut)],
     ];
     const csv = '\ufeff' + rows.map((r) => r.join(';')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -49,20 +70,23 @@ export default function Page() {
         <Link className="rb" href="/" aria-label="На карту">
           ‹
         </Link>
-        <span className="ttl">Ваши вечера</span>
+        <span className="ttl">Кабинет фотографа</span>
         <span className="act">Смирнова А.</span>
       </div>
 
       <div className="cab">
         <div className="hi">
           <div className="n">{cabinet.name.split(' ')[0]}, привет</div>
-          <div className="m">ноябрь · 2 вечера · 1 черновик</div>
+          <div className="m">
+            {cabinet.month} · {cabinet.events.filter((e) => e.frames > 0).length} вечера ·{' '}
+            {cabinet.events.filter((e) => e.frames === 0).length} черновик
+          </div>
         </div>
 
         <div className="nums">
           <div className="c">
-            <div className="v">{cabinetTotals.guests}</div>
-            <div className="k">кадров от гостей</div>
+            <div className="v">{rub(m.revenue)}</div>
+            <div className="k">выручка с гостей</div>
           </div>
           <div className="c">
             <div className="v">{cabinet.shot}</div>
@@ -71,6 +95,49 @@ export default function Page() {
           <div className="c">
             <div className="v">{cabinet.downloaded}</div>
             <div className="k">кадров скачали</div>
+          </div>
+        </div>
+
+        <div className="money">
+          <div className="mh">Деньги · {cabinet.month}</div>
+          <div className="mr">
+            <span>Заказов от гостей</span>
+            <b>{m.orders}</b>
+          </div>
+          <div className="mr">
+            <span>Выручка с гостей</span>
+            <b>{rub(m.revenue)}</b>
+          </div>
+          <div className="mr dim">
+            <span>Сервис · 20 %</span>
+            <b>{rub(m.service)}</b>
+          </div>
+          <div className="mr">
+            <span>Ваша доля · 40 %</span>
+            <b>{rub(m.author)}</b>
+          </div>
+          <div className="mr">
+            <span>Организатору · 40 %</span>
+            <b>{rub(m.organizer)}</b>
+          </div>
+          <div className="mr payout">
+            <span>
+              Выплата {payout.date}
+              <small>
+                на карту {payout.card} · {payout.bank}
+              </small>
+            </span>
+            <b>{rub(payoutLeft)}</b>
+          </div>
+          <div className="mlife">
+            <div className="mr">
+              <span>Заработано всего с марта</span>
+              <b>{rub(lifetime.earned)}</b>
+            </div>
+            <div className="mr">
+              <span>Выплачено за это время</span>
+              <b>{rub(lifetime.paidOut)}</b>
+            </div>
           </div>
         </div>
 
@@ -112,6 +179,9 @@ export default function Page() {
                 смотрели <b>0</b>
               </span>
             </div>
+            <div className="r3">
+              <span>заказов пока нет</span>
+            </div>
           </Link>
         ))}
 
@@ -128,22 +198,41 @@ export default function Page() {
                 <span className={`st ${e.state === 'черновик' ? 'draft' : ''}`}>{e.state}</span>
               </div>
             </div>
-            <div className="r2">
-              <span>
-                смотрели <b>{e.views}</b>
-              </span>
-              <span>
-                скачали <b>{e.downloads}</b>
-              </span>
-              {e.note && <span className="note">{e.note}</span>}
-            </div>
+            {e.frames > 0 ? (
+              <>
+                <div className="r2">
+                  <span>
+                    смотрели <b>{e.views}</b>
+                  </span>
+                  <span>
+                    скачали <b>{e.downloads}</b>
+                  </span>
+                </div>
+                <div className="r3">
+                  {e.orders > 0 ? (
+                    <>
+                      <span>
+                        {orderCount(e.orders)} · {rub(e.revenue)}
+                      </span>
+                      <b>вам {rub(authorShare(e.revenue))}</b>
+                    </>
+                  ) : (
+                    <span>заказов пока нет</span>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="r3">
+                <span>вечер не опубликован — заказов нет</span>
+              </div>
+            )}
           </Link>
         ))}
 
-        <div className="new">
-          <div className="t">Новый вечер</div>
+        <div className="pay">
+          <div className="t">Новый вечер — 690 ₽</div>
           <div className="d">
-            До 40 ГБ, 90 дней, видео 1080p, отчёт охвата. Гости заливают по ссылке, без аккаунта.
+            До 40 ГБ, 90 дней, видео 1080p, отчёт охвата. Первый вечер в сервисе бесплатно.
           </div>
           <div className="b">
             <Link className="p" href="/new/">
@@ -154,7 +243,6 @@ export default function Page() {
             </button>
           </div>
         </div>
-
       </div>
 
       {report && (
@@ -183,7 +271,7 @@ export default function Page() {
             </div>
             <div className="reph">
               Это то, чего нет в ссылке на облако: видно, сколько гостей дошло до кадров и сколько
-              файлов забрали.
+              файлов забрали. Деньги — в карточке «Деньги · {cabinet.month}».
             </div>
             <div className="row2">
               <button className={`ghost2 ${saved ? 'on' : ''}`} onClick={downloadCsv}>

@@ -348,6 +348,19 @@ button { font-family: inherit; }
 }
 .cab .nums .c .v { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .cab .nums .c .k { font-size: 10px; color: var(--mut); margin-top: 2px; }
+
+/* деньги: одна карточка на месяц, под ней остаток за всё время */
+.cab .money { margin: 10px 16px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 0 14px 6px; }
+.cab .money .mh { padding: 13px 0 1px; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: #8d8a83; font-weight: 650; }
+.cab .money .mr { display: flex; align-items: baseline; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--soft); }
+.cab .money .mr:last-child { border-bottom: 0; }
+.cab .money .mr > span { flex: 1; font-size: 12.5px; color: #3f3d38; }
+.cab .money .mr > b { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.cab .money .mr small { display: block; margin-top: 2px; font-size: 10.5px; color: #8d8a83; }
+.cab .money .mr.dim > span, .cab .money .mr.dim > b { color: #8d8a83; font-weight: 500; }
+.cab .money .mlife { margin-top: 2px; border-top: 1px dashed #dcd5c6; }
+.cab .money .mlife .mr > span, .cab .money .mlife .mr > b { color: #8d8a83; }
+.cab .money .mlife .mr > b { font-weight: 600; }
 .cab .rev {
   display: flex; align-items: center; gap: 11px; margin: 8px 16px 0; padding: 11px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
@@ -379,17 +392,22 @@ button { font-family: inherit; }
   border-top: 1px solid var(--soft); font-size: 10.5px; color: #3f3d38;
 }
 .cab .ev .r2 span b { font-weight: 650; font-variant-numeric: tabular-nums; }
-.cab .ev .note { margin-left: auto; color: var(--mut); }
-.cab .new { margin: 14px 16px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 13px; }
-.cab .new .t { font-size: 12.5px; font-weight: 650; }
-.cab .new .d { font-size: 11px; color: var(--mut); margin-top: 3px; line-height: 1.45; }
-.cab .new .b { display: flex; gap: 8px; margin-top: 11px; }
-.cab .new .b > * {
+.cab .ev .r3 {
+  display: flex; align-items: baseline; gap: 10px; margin-top: 9px; padding-top: 9px;
+  border-top: 1px solid var(--soft); font-size: 11px; color: #3f3d38;
+}
+.cab .ev .r3 b { margin-left: auto; font-weight: 650; color: var(--mut); font-variant-numeric: tabular-nums; }
+.cab .ev .money { margin-left: auto; color: var(--mut); }
+.cab .pay { margin: 14px 16px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 13px; }
+.cab .pay .t { font-size: 12.5px; font-weight: 650; }
+.cab .pay .d { font-size: 11px; color: var(--mut); margin-top: 3px; line-height: 1.45; }
+.cab .pay .b { display: flex; gap: 8px; margin-top: 11px; }
+.cab .pay .b > * {
   flex: 1; height: 36px; border-radius: 10px; border: 0; font-size: 12px; font-weight: 650;
   display: flex; align-items: center; justify-content: center; cursor: pointer; font-family: inherit;
 }
-.cab .new .b .p { background: var(--ink); color: #fff; }
-.cab .new .b .s { background: var(--soft); color: #26282c; }
+.cab .pay .b .p { background: var(--ink); color: #fff; }
+.cab .pay .b .s { background: var(--soft); color: #26282c; }
 
 /* ---------- колесо и лист «Когда»: общие для карты и формы вечера ---------- */
 /* ---------- календарь: те же даты месяцем ---------- */
