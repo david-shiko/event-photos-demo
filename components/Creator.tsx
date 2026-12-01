@@ -327,19 +327,14 @@ export default function Creator() {
                     Бессрочно
                   </button>
                 </div>
-                <div className="fh">
-                  {forever
-                    ? 'файлы останутся, пока вы не удалите вечер'
-                    : 'потом файлы удалим — продлить можно в кабинете'}
-                </div>
               </div>
             </div>
 
             <div className="ufoot">
+              <div className="sum">ссылка и QR — сразу после создания</div>
               <button className="cta" onClick={create}>
                 Создать вечер
               </button>
-              <div className="sum">ссылка и QR — сразу после создания</div>
             </div>
           </>
         )}
