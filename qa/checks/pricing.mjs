@@ -99,4 +99,31 @@ export default [
       h.eq(bill.total, '2 ₽', 'корзина из двух кадров');
     },
   },
+  {
+    name: 'цены: банк отказал — счёт не изменился, можно повторить',
+    run: async (h) => {
+      await h.go('/e/jazz-sol/?pay=fail');
+      await h.waitFor(() => !!document.querySelector('.estats .dl'), 15000, 'кнопка у счётчиков');
+      await h.click(h.page, '.estats .dl');
+      await h.waitFor(() => !!document.querySelector('.sheet.pay'), 8000, 'лист оплаты');
+      await h.click(h.page, '.sheet.pay .cta');
+      await h.waitFor(
+        () => /Платёж не прошёл/.test(document.querySelector('.sheet.pay')?.innerText ?? ''),
+        6000,
+        'отказ банка',
+      );
+      const fail = await h.page.$eval('.sheet.pay', (el) => el.innerText.replace(/\s+/g, ' ').trim());
+      h.ok(/Деньги не списаны/.test(fail), `в отказе нет строки про списание: ${fail}`);
+      h.ok(/Попробовать снова/.test(fail), 'нет кнопки повтора');
+
+      await h.click(h.page, '.sheet.pay .cta');
+      await h.waitFor(
+        () => /К оплате/.test(document.querySelector('.sheet.pay')?.innerText ?? ''),
+        4000,
+        'возврат к счёту',
+      );
+      const back = await h.page.$eval('.sheet.pay .tot .p', (el) => el.textContent?.trim() ?? '');
+      h.eq(back, '100 ₽', 'счёт после отказа не изменился');
+    },
+  },
 ];

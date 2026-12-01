@@ -34,6 +34,8 @@ export default function EventView({ id }: { id: string }) {
   const [sheet, setSheet] = useState(false);
   /* что человек покупает: вечер, момент или выбранные кадры */
   const [pay, setPay] = useState<PayKind | null>(null);
+  /* демо: ?pay=fail заставляет банк отказать — чтобы отказ можно было показать */
+  const [decline, setDecline] = useState(false);
   /* PNG того же QR: кнопка «Скачать» не должна вести в чужой файл */
   const [qrPng, setQrPng] = useState<string | null>(null);
   /* кадры, которые гость правда залил: лежат в IndexedDB, а не в памяти вкладки */
@@ -113,6 +115,10 @@ export default function EventView({ id }: { id: string }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [lb, pay, sheet, selecting]);
+
+  useEffect(() => {
+    setDecline(new URLSearchParams(window.location.search).get('pay') === 'fail');
+  }, []);
 
   const toggle = (id: number) =>
     setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -272,6 +278,7 @@ export default function EventView({ id }: { id: string }) {
           eventFrames={photos.length}
           moments={moments.length}
           early
+          decline={decline}
           onClose={() => setPay(null)}
           onDownload={() => {
             const list =

@@ -18,6 +18,8 @@ type Props = {
   moments: number;
   /* вечер сегодняшний — окно первого часа открыто, кадр вдвое дешевле */
   early: boolean;
+  /* демо: банк отказывает. Включается адресом вечера ?pay=fail */
+  decline?: boolean;
   onClose: () => void;
   onDownload: () => void;
 };
@@ -32,10 +34,11 @@ export default function PaySheet({
   eventFrames,
   moments,
   early,
+  decline = false,
   onClose,
   onDownload,
 }: Props) {
-  const [step, setStep] = useState<'bill' | 'waiting' | 'done'>('bill');
+  const [step, setStep] = useState<'bill' | 'waiting' | 'done' | 'failed'>('bill');
   const [email, setEmail] = useState('');
 
   const cap = eveningPrice(eventFrames);
@@ -67,7 +70,7 @@ export default function PaySheet({
 
   const pay = () => {
     setStep('waiting');
-    window.setTimeout(() => setStep('done'), 1100);
+    window.setTimeout(() => setStep(decline ? 'failed' : 'done'), 1100);
   };
 
   return (
@@ -135,6 +138,22 @@ export default function PaySheet({
             <span className="p">{total} ₽</span>
           </div>
           <div className="recv">Окно не закрывай — вернёмся сюда сами</div>
+        </div>
+      )}
+
+      {step === 'failed' && (
+        <div style={{ textAlign: 'center' }}>
+          <div className="fail">!</div>
+          <h3>Платёж не прошёл</h3>
+          <div className="sub" style={{ marginTop: 6, lineHeight: 1.5 }}>
+            Банк отклонил карту •••• 1180.
+            <br />
+            Деньги не списаны, заказ сохранён.
+          </div>
+          <button className="cta" onClick={() => setStep('bill')}>
+            Попробовать снова
+          </button>
+          <div className="recv">Или заплатите другим способом — счёт не изменился</div>
         </div>
       )}
 
