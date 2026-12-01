@@ -580,7 +580,7 @@ export default [
     },
   },
   {
-    name: 'форма вечера: кто загружает и сколько принимаем',
+    name: 'форма вечера: свободная загрузка, лимит в мегабайтах, срок хранения',
     run: async (h) => {
       await h.go('/new/');
       await h.waitFor(() => !!document.querySelector('.acc'), 15000, 'список «Кто может загружать»');
@@ -590,32 +590,50 @@ export default [
           rows: [...document.querySelectorAll('.acc .ar')].length,
           checked: on('.acc .ar[aria-checked="true"] .t'),
           limits: [...document.querySelectorAll('.alim .stp b')].map((b) => b.textContent?.trim() ?? ''),
-          unit: on('.alim .segm button[aria-checked="true"]'),
+          unit: document.querySelectorAll('.alim .segm').length,
           vis: on('.grp[aria-label="Кто видит вечер"] .segm button[aria-checked="true"]'),
-          store: on('.grp[aria-label="Хранение"] .segm button[aria-checked="true"]'),
+          keep: on('.grp[aria-label="Хранение"] .keep .dwin'),
+          forever: document.querySelector('.grp[aria-label="Хранение"] .forever')?.getAttribute('aria-pressed'),
           switches: document.querySelectorAll('.sw[aria-pressed]').length,
+          down: on('.sw .tx b'),
         };
       });
       h.eq(s.rows, 4, 'вариантов «кто может загружать»');
-      h.ok(/Гости могут загружать/.test(s.checked), `по умолчанию выбран не тот вариант: ${s.checked}`);
-      h.eq(s.unit, 'Минуты', 'единица лимита по умолчанию');
-      h.eq(s.limits.join(' · '), '3 мин · 25 МБ', 'лимиты по умолчанию');
+      h.ok(/Свободная загрузка/.test(s.checked), `по умолчанию выбран не тот вариант: ${s.checked}`);
+      h.eq(s.unit, 0, 'переключатель минут и мегабайт остался: лимит только по весу');
+      h.eq(s.limits.join(' · '), '500 МБ · 25 МБ', 'лимиты по умолчанию');
       h.eq(s.vis, 'Только по ссылке', 'видимость вечера по умолчанию');
-      h.eq(s.store, '90 дней', 'хранение по умолчанию');
+      h.eq(s.keep, '60 дней', 'срок хранения по умолчанию');
+      h.eq(s.forever, 'false', 'бессрочно включено по умолчанию');
       h.eq(s.switches, 1, 'тумблеров осталось');
+      h.ok(/Свободное скачивание/.test(s.down), `тумблер скачивания: ${s.down}`);
 
-      /* единица лимита переключается, шаг лимита считает */
-      await h.click(h.page, '.alim .segm button', 1);
+      /* плюс и минус считают дни и вес, подсказка называет предельный вес */
+      await h.click(h.page, '[aria-label="Больше дней"]');
       await h.click(h.page, '[aria-label="Больше видео"]');
       await h.sleep(250);
-      const mb = await h.page.evaluate(() => ({
-        unit: document.querySelector('.alim .segm button[aria-checked="true"]')?.textContent?.trim() ?? '',
+      const st = await h.page.evaluate(() => ({
+        keep: document.querySelector('.keep .dwin')?.textContent?.trim() ?? '',
         v: document.querySelectorAll('.alim .stp b')[0]?.textContent?.trim() ?? '',
         hint: document.querySelector('.alim .lhint')?.textContent?.trim() ?? '',
       }));
-      h.eq(mb.unit, 'Мегабайты', 'единица лимита не переключилась');
-      h.eq(mb.v, '550 МБ', 'шаг веса видео');
-      h.ok(/500 МБ/.test(mb.hint), `подсказка про вес: ${mb.hint}`);
+      h.eq(st.keep, '70 дней', 'шаг срока хранения');
+      h.eq(st.v, '550 МБ', 'шаг веса видео');
+      h.ok(/550 МБ/.test(st.hint), `подсказка про вес: ${st.hint}`);
+
+      /* окно срока открывает колесо дней, «Готово» возвращает выбранное */
+      await h.click(h.page, '.keep .dwin');
+      await h.waitFor(() => !!document.querySelector('.ksheet .drum'), 4000, 'колесо срока');
+      const wheel = await h.page.evaluate(() => ({
+        items: document.querySelectorAll('.ksheet .drum button').length,
+        cur: document.querySelector('.ksheet .drum button.on')?.textContent?.trim() ?? '',
+        cta: document.querySelector('.ksheet .calbtns .cta')?.textContent?.trim() ?? '',
+      }));
+      h.ok(wheel.items >= 300, `в колесе мало дней: ${wheel.items}`);
+      h.eq(wheel.cur, '70 дней', 'колесо встало на выбранный срок');
+      h.ok(/Готово · 70 дней/.test(wheel.cta), `кнопка колеса: ${wheel.cta}`);
+      await h.click(h.page, '.scrim');
+      await h.sleep(350);
 
       /* «только приглашённые» раскрывает список вместо лимитов */
       await h.click(h.page, '.acc .ar', 1);
@@ -627,14 +645,14 @@ export default [
       h.eq(inv.rows.length, 3, 'строк в списке приглашённых');
       h.ok(!inv.lim, 'у приглашённых остались лимиты гостей');
 
-      /* выбор доезжает до созданного вечера */
+      /* бессрочно — отдельной кнопкой; выбор доезжает до «Готово» */
+      await h.click(h.page, '.grp[aria-label="Хранение"] .forever');
       await h.click(h.page, '.grp[aria-label="Кто видит вечер"] .segm button', 1);
-      await h.click(h.page, '.grp[aria-label="Хранение"] .segm button', 1);
       await h.sleep(250);
       await h.click(h.page, '.ufoot .cta');
       await h.waitFor(() => !!document.querySelector('.okc'), 10000, 'экран «Готово»');
       const made = await h.page.evaluate(() => document.querySelector('.nv .done')?.innerText ?? '');
-      h.ok(/1 год/.test(made), `выбранное хранение не доехало до «Готово»: ${made}`);
+      h.ok(/бессрочно/.test(made), `бессрочно не доехало до «Готово»: ${made}`);
       h.ok(/на карте города/.test(made), `видимость не доехала до «Готово»: ${made}`);
       h.ok(/Только приглашённые/.test(made), `кто загружает не доехал до «Готово»: ${made}`);
       const saved = await h.page.evaluate(() => localStorage.getItem('ep.created') ?? '');

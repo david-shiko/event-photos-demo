@@ -238,7 +238,7 @@ export default function Uploader() {
             <div className="drop">
               <div className="ic">＋</div>
               <div className="h">Добавьте кадры</div>
-              <div className="d">Фото и видео до 2 минут. Видят все, у кого есть ссылка.</div>
+              <div className="d">Фото и видео до 500 МБ на файл. Видят все, у кого есть ссылка.</div>
               <button className="pick" onClick={() => input.current?.click()}>
                 Выбрать файлы
               </button>
@@ -318,7 +318,6 @@ export default function Uploader() {
               )}
               {done && <span className="go" style={{ background: '#eef4ea', color: '#2f7a4c' }}>готово</span>}
             </div>
-            {!running && !done && <div className="vhint">видео до 2 минут, 1080p</div>}
           </div>
         )}
 

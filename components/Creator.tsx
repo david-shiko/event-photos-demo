@@ -7,15 +7,19 @@ import Shell from './Shell';
 import Qr from './Qr';
 import Sheet from './Sheet';
 import WhenSheet, { dayLabel, spanLabel, timeLabel } from './WhenSheet';
+import StoreSheet from './StoreSheet';
 import { saveCreated, useCopy } from '@/lib/client';
+import { plural } from '@/lib/data';
 
 const LINK = 'event.photos/s/mk7f2q';
-const STORE = { '90': '90 дней', '365': '1 год', inf: 'бессрочно' } as const;
-type Store = keyof typeof STORE;
+/* срок хранения: дни или бессрочно; 60 дней — столько живёт вечер по умолчанию */
+const KEEP_FROM = 30;
+const KEEP_TO = 365;
+const KEEP_STEP = 10;
 
 /* кто может загружать: четыре варианта одним списком вместо четырёх тумблеров */
 const ACCESS = [
-  { id: 'guests', title: 'Гости могут загружать', tag: 'по ссылке', hint: 'без аккаунта и приложения — кто открыл ссылку или QR' },
+  { id: 'guests', title: 'Свободная загрузка', tag: 'по ссылке', hint: 'без аккаунта и приложения — кто открыл ссылку или QR' },
   { id: 'invited', title: 'Только приглашённые', tag: 'список', hint: 'вы, фотограф и те, кому вы дали доступ' },
   { id: 'request', title: 'Только по заявке', tag: 'вы одобряете', hint: 'гость просит доступ, вы подтверждаете одним тапом' },
   { id: 'owner', title: 'Только вы и фотограф', tag: '', hint: 'гости смотрят галерею, но своих кадров не приносят' },
@@ -29,14 +33,15 @@ export default function Creator() {
   const [step, setStep] = useState<1 | 2>(1);
   /* кто загружает и сколько принимаем: вместо прежних четырёх тумблеров */
   const [access, setAccess] = useState<Access>('guests');
-  const [unit, setUnit] = useState<'min' | 'mb'>('min');
-  const [videoMin, setVideoMin] = useState(3);
+  /* лимит только по весу: минуты гость не меряет, а мегабайты видит в телефоне */
   const [videoMb, setVideoMb] = useState(500);
   const [photoMb, setPhotoMb] = useState(25);
   const [originals, setOriginals] = useState(true);
   /* по умолчанию вечер живёт по ссылке: карта — выбор, а не данность */
   const [vis, setVis] = useState<'link' | 'map'>('link');
-  const [store, setStore] = useState<Store>('90');
+  const [keep, setKeep] = useState(60); // дней хранения
+  const [forever, setForever] = useState(false); // бессрочно: отдельной кнопкой
+  const [pickKeep, setPickKeep] = useState(false);
   const [f, setF] = useState<Record<Field, string>>({
     title: 'Свадьба Маши и Кости',
     venue: 'Лофт «Красный Октябрь»',
@@ -71,7 +76,7 @@ export default function Creator() {
       window: timeLabel(when.from, when.to),
       onMap: vis === 'map',
       access,
-      limits: access === 'guests' ? (unit === 'min' ? `видео до ${videoMin} мин` : `видео до ${videoMb} МБ`) : '',
+      limits: access === 'guests' ? `видео до ${videoMb} МБ` : '',
       ...(at ?? {}),
     });
     setStep(2);
@@ -193,24 +198,7 @@ export default function Creator() {
                         <div className="alim">
                           <div className="lhead">
                             <span className="flb">Что принимаем</span>
-                            <div className="segm sm" role="radiogroup" aria-label="Единица лимита">
-                              <button
-                                role="radio"
-                                aria-checked={unit === 'min'}
-                                className={unit === 'min' ? 'on' : ''}
-                                onClick={() => setUnit('min')}
-                              >
-                                Минуты
-                              </button>
-                              <button
-                                role="radio"
-                                aria-checked={unit === 'mb'}
-                                className={unit === 'mb' ? 'on' : ''}
-                                onClick={() => setUnit('mb')}
-                              >
-                                Мегабайты
-                              </button>
-                            </div>
+                            <span className="cnt">на файл</span>
                           </div>
 
                           <div className="lrow">
@@ -218,22 +206,14 @@ export default function Creator() {
                             <span className="stp">
                               <button
                                 aria-label="Меньше видео"
-                                onClick={() =>
-                                  unit === 'min'
-                                    ? setVideoMin(Math.max(1, videoMin - 1))
-                                    : setVideoMb(Math.max(50, videoMb - 50))
-                                }
+                                onClick={() => setVideoMb(Math.max(50, videoMb - 50))}
                               >
                                 −
                               </button>
-                              <b>{unit === 'min' ? `${videoMin} мин` : `${videoMb} МБ`}</b>
+                              <b>{videoMb} МБ</b>
                               <button
                                 aria-label="Больше видео"
-                                onClick={() =>
-                                  unit === 'min'
-                                    ? setVideoMin(Math.min(10, videoMin + 1))
-                                    : setVideoMb(Math.min(2000, videoMb + 50))
-                                }
+                                onClick={() => setVideoMb(Math.min(2000, videoMb + 50))}
                               >
                                 +
                               </button>
@@ -260,9 +240,7 @@ export default function Creator() {
                           </div>
 
                           <div className="lhint">
-                            {unit === 'min'
-                              ? 'Длиннее — гость увидит отказ до загрузки, а не через час ожидания.'
-                              : '500 МБ — это примерно четыре минуты видео с телефона.'}
+                            Больше {videoMb} МБ — гость увидит отказ до загрузки, а не через час ожидания.
                           </div>
                         </div>
                       )}
@@ -301,25 +279,58 @@ export default function Creator() {
                   <i />
                 </span>
                 <span className="tx">
-                  <b>Гости скачивают оригиналы</b>
+                  <b>Свободное скачивание</b>
                   <span>в полном размере, без вотермарки</span>
                 </span>
               </button>
 
-              <div className="grp" role="radiogroup" aria-label="Хранение">
+              <div className="grp" aria-label="Хранение">
                 <div className="flb">Сколько храним</div>
-                <div className="segm">
-                  {(['90', '365', 'inf'] as Store[]).map((k) => (
+                <div className="keep">
+                  <span className={`stp ${forever ? 'off' : ''}`}>
                     <button
-                      key={k}
-                      role="radio"
-                      aria-checked={store === k}
-                      className={store === k ? 'on' : ''}
-                      onClick={() => setStore(k)}
+                      aria-label="Меньше дней"
+                      disabled={forever}
+                      onClick={() => {
+                        setForever(false);
+                        setKeep(Math.max(KEEP_FROM, keep - KEEP_STEP));
+                      }}
                     >
-                      {STORE[k]}
+                      −
                     </button>
-                  ))}
+                    <button
+                      className="dwin"
+                      aria-label="Выбрать срок хранения"
+                      onClick={() => {
+                        setForever(false);
+                        setPickKeep(true);
+                      }}
+                    >
+                      {forever ? '—' : `${keep} ${plural(keep, 'день', 'дня', 'дней')}`}
+                    </button>
+                    <button
+                      aria-label="Больше дней"
+                      disabled={forever}
+                      onClick={() => {
+                        setForever(false);
+                        setKeep(Math.min(KEEP_TO, keep + KEEP_STEP));
+                      }}
+                    >
+                      +
+                    </button>
+                  </span>
+                  <button
+                    className={`forever ${forever ? 'on' : ''}`}
+                    aria-pressed={forever}
+                    onClick={() => setForever(!forever)}
+                  >
+                    Бессрочно
+                  </button>
+                </div>
+                <div className="fh">
+                  {forever
+                    ? 'файлы останутся, пока вы не удалите вечер'
+                    : 'потом файлы удалим — продлить можно в кабинете'}
                 </div>
               </div>
             </div>
@@ -343,11 +354,12 @@ export default function Creator() {
                   {f.venue} · {dayLabel(when.day)} · {timeLabel(when.from, when.to)}
                 </div>
                 <div className="p">
-                  храним {STORE[store]} · {vis === 'map' ? 'на карте города' : 'только по ссылке'}
+                  храним {forever ? 'бессрочно' : `${keep} ${plural(keep, 'день', 'дня', 'дней')}`} ·{' '}
+                  {vis === 'map' ? 'на карте города' : 'только по ссылке'}
                 </div>
                 <div className="p">
                   {access === 'guests'
-                    ? `загружают гости · ${unit === 'min' ? `видео до ${videoMin} мин` : `видео до ${videoMb} МБ`}`
+                    ? `свободная загрузка · видео до ${videoMb} МБ`
                     : ACCESS.find((x) => x.id === access)?.title}
                 </div>
               </div>
@@ -408,6 +420,18 @@ export default function Creator() {
           </>
         )}
       </div>
+
+      {pickKeep && (
+        <Sheet onClose={() => setPickKeep(false)}>
+          <StoreSheet
+            keep={keep}
+            onApply={(d) => {
+              setKeep(d);
+              setPickKeep(false);
+            }}
+          />
+        </Sheet>
+      )}
 
       {pick && (
         <Sheet still onClose={() => setPick(false)}>
