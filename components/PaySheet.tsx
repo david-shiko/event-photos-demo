@@ -146,14 +146,13 @@ export default function PaySheet({
           <div className="fail">!</div>
           <h3>Платёж не прошёл</h3>
           <div className="sub" style={{ marginTop: 6, lineHeight: 1.5 }}>
-            Банк отклонил карту •••• 1180.
+            Банк отклонил платёж.
             <br />
             Деньги не списаны, заказ сохранён.
           </div>
           <button className="cta" onClick={() => setStep('bill')}>
             Попробовать снова
           </button>
-          <div className="recv">Или заплатите другим способом — счёт не изменился</div>
         </div>
       )}
 
