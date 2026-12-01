@@ -316,10 +316,13 @@
 
 /* срок хранения: одно окно с днями, рядом отдельная кнопка «Бессрочно» */
 .nv .keep { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-.nv .keep .stp { flex: 1; }
+/* окно с днями живёт по содержимому: плюс и минус рядом с числом, а не по краям строки */
+.nv .keep .stp { flex: none; }
 .nv .stp.off { opacity: 0.45; }
 .nv .stp .dwin {
-  flex: 1;
+  flex: none;
+  min-width: 84px;
+  padding: 0 4px;
   height: 30px;
   border: 0;
   background: none;
@@ -332,6 +335,7 @@
 }
 .nv .forever {
   flex: none;
+  margin-left: auto;
   height: 32px;
   padding: 0 12px;
   border: 1px solid var(--line);
