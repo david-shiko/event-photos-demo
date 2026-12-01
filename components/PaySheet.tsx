@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Sheet from './Sheet';
+import { plural } from '@/lib/data';
 import { eveningPrice, framePrice, momentPrice } from '@/lib/pricing';
 
 export type PayKind =
@@ -41,11 +42,11 @@ export default function PaySheet({
 
   const rows: { n: string; q: string; p: number }[] = [];
   if (kind.type === 'evening') {
-    rows.push({ n: 'Весь вечер', q: `${eventFrames} кадров`, p: cap });
+    rows.push({ n: 'Весь вечер', q: `${eventFrames} ${plural(eventFrames, 'кадр', 'кадра', 'кадров')}`, p: cap });
   } else if (kind.type === 'moment') {
     rows.push({
       n: `Момент «${kind.name}»`,
-      q: `${kind.frames} кадров`,
+      q: `${kind.frames} ${plural(kind.frames, 'кадр', 'кадра', 'кадров')}`,
       p: momentPrice(eventFrames, moments),
     });
   } else {
@@ -77,7 +78,9 @@ export default function PaySheet({
           <div className="sub">
             {eventTitle} · {eventDate}
           </div>
-          <div className="sub2">оригиналы без вотермарки · {eventFrames} файлов · 620 МБ</div>
+          <div className="sub2">
+            оригиналы без вотермарки · {eventFrames} {plural(eventFrames, 'файл', 'файла', 'файлов')} · 620 МБ
+          </div>
 
           <div style={{ marginTop: 14 }}>
             {rows.map((r) => (
@@ -140,10 +143,10 @@ export default function PaySheet({
           <div className="ok">✓</div>
           <h3>Оплачено</h3>
           <div className="sub" style={{ marginTop: 5 }}>
-            {total} ₽ · {files} кадров
+            {total} ₽ · {files} {plural(files, 'кадр', 'кадра', 'кадров')}
           </div>
           <button className="cta" onClick={onDownload}>
-            Скачать {files} {files === 1 ? 'файл' : files < 5 ? 'файла' : 'файлов'}
+            Скачать {files} {plural(files, 'файл', 'файла', 'файлов')}
           </button>
           <div className="recv">{email ? `Чек отправлен на ${email}` : 'Чек придёт на почту'}</div>
         </div>
