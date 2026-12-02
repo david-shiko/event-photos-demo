@@ -70,7 +70,7 @@ export default [
         };
       });
       h.eq(gate.title, 'Вход', 'гейт открыл не лист входа');
-      h.eq(gate.path, '/', 'создание вечера прошло без входа');
+      h.eq(gate.path, `${h.prefix}/`, 'создание вечера прошло без входа');
       h.eq(gate.providers, 5, 'на первом шаге не пять провайдеров');
       h.eq(gate.bold, 'Или войти по телефону', 'нет подписи «Или войти по телефону»');
       h.eq(gate.boldAlign, 'center', 'подпись «Или войти по телефону» не по центру');
@@ -103,7 +103,7 @@ export default [
         at: new URLSearchParams(location.search).get('at') ?? '',
         sheet: !!document.querySelector('.sheet'),
       }));
-      h.eq(after.path, '/new/', 'после входа не открылась форма вечера');
+      h.eq(after.path, `${h.prefix}/new/`, 'после входа не открылась форма вечера');
       h.ok(/^\d{2}\.\d+,\d{2}\.\d+$/.test(after.at), `координаты потерялись: ${after.at}`);
       h.eq(after.sheet, false, 'лист входа остался открыт');
     },
