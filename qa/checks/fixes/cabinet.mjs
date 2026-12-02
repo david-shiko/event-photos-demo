@@ -87,7 +87,7 @@ export default [
         const n = Number((t.match(/(\d+) кадр/) ?? [])[1] ?? 0);
         return acc + n - Math.round((n * 4) / 7);
       }, 0);
-      await h.click(h.page, '.cab .new .s');
+      await h.click(h.page, '.cab .pay .s');
       await h.waitFor(() => !!document.querySelector('.sheet .rep'), 5000, 'отчёт');
       const report = await h.page.evaluate(() => {
         const rows = [...document.querySelectorAll('.sheet .rep div')];

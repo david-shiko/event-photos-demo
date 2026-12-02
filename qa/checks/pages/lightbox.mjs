@@ -10,14 +10,19 @@ export default [
       await h.waitFor(() => document.querySelectorAll('.esgrid .th').length > 0, 15000, 'кадры вечера');
       await h.click(h.page, '.esgrid .th', 0);
       await h.waitFor(() => !!document.querySelector('.lb'), 6000, 'лайтбокс');
+      /* кадр платный: вместо прямой ссылки на файл — кнопка со ценой и счёт */
       const save = await h.page.$eval('.lb .acts .save', (el) => ({
         tag: el.tagName,
-        href: el.getAttribute('href'),
-        download: el.getAttribute('download'),
+        text: el.textContent?.trim() ?? '',
       }));
-      h.eq(save.tag, 'A', 'кнопка скачивания — ссылка на файл');
-      h.ok(!!save.href && /\.(png|jpe?g)$/i.test(save.href), `href у скачивания: ${save.href}`);
-      h.ok(!!save.download, 'у ссылки нет атрибута download');
+      h.eq(save.tag, 'BUTTON', 'скачивание кадра — кнопка, а не ссылка на файл');
+      h.ok(/1 ₽/.test(save.text), `на кнопке нет цены: ${save.text}`);
+      await h.click(h.page, '.lb .acts .save');
+      await h.waitFor(() => !!document.querySelector('.sheet.pay'), 6000, 'счёт за кадр');
+      const bill = await h.page.$eval('.sheet.pay', (el) => el.innerText.replace(/\s+/g, ' ').trim());
+      h.ok(/Кадры/.test(bill) && /К оплате 1 ₽/.test(bill), `счёт за один кадр: ${bill}`);
+      await h.page.evaluate(() => document.querySelector('.scrim')?.click());
+      await h.sleep(300);
       await h.click(h.page, '.lb .acts button', 0);
       await h.sleep(300);
       const meta = await h.page.$eval('.lb .meta .s', (el) => el.textContent);

@@ -99,10 +99,11 @@ export default [
     },
   },
   {
-    name: 'цена: нигде не просят денег',
+    name: 'деньги: цена есть у гостя и в кабинете, но не в форме и на карте',
     run: async (h) => {
-      /* бесплатно — значит на всех экранах ни цены, ни шага оплаты, ни суммы за месяц */
-      for (const p of ['/', '/new/', '/photographer/', '/e/7kd2qf9xm/', '/u/']) {
+      /* платная ветка: цена кадра живёт на экране вечера, деньги месяца — в кабинете.
+         Форма создания и карта по-прежнему не продают ничего. */
+      for (const p of ['/', '/new/', '/u/']) {
         await h.go(p);
         await h.waitFor(
           () => document.body.innerText.replace(/\s+/g, ' ').length > 120,
@@ -117,6 +118,16 @@ export default [
           `${p}: оплата — «${(t.match(/.{0,40}(оплат|платёж|подписк).{0,40}/i) ?? [''])[0]}»`,
         );
       }
+      /* у гостя цена не висит на экране: она в счёте, который открывается кнопкой */
+      await h.go('/e/7kd2qf9xm/');
+      await h.waitFor(() => !!document.querySelector('.estats'), 20000, 'шапка вечера');
+      const ev = await h.page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
+      h.ok(!/К оплате/.test(ev), 'счёт открыт до нажатия');
+      await h.click(h.page, '.estats .dl');
+      await h.waitFor(() => !!document.querySelector('.sheet .cta'), 8000, 'счёт');
+      const bill = await h.page.evaluate(() => document.querySelector('.sheet')?.innerText ?? '');
+      h.ok(/₽/.test(bill), `в счёте нет цены: ${bill.replace(/\s+/g, ' ').slice(0, 120)}`);
+      h.ok(/К оплате/.test(bill), 'в счёте нет строки «К оплате»');
     },
   },
 ];

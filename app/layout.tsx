@@ -6,6 +6,7 @@ import './globals-cal.css';
 import './event.css';
 import './event-timeline.css';
 import './event-states.css';
+import './event-pay.css';
 import { Trail } from '@/components/Nav';
 
 export const metadata: Metadata = {

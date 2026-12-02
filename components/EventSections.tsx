@@ -22,12 +22,15 @@ export default function EventSections({
   picked,
   onTap,
   onLong,
+  onBuy,
 }: {
   moments: Moment[];
   box: RefObject<HTMLDivElement | null>;
   picked: number[];
   onTap: (id: number) => void;
   onLong: (id: number) => void;
+  /* белая кнопка у названия секции: покупается этот момент, а не весь вечер */
+  onBuy: (i: number) => void;
 }) {
   const [stuck, setStuck] = useState(-1);
   const heads = useRef<(HTMLDivElement | null)[]>([]);
@@ -129,6 +132,9 @@ export default function EventSections({
             }}
           >
             <b>{m.label}</b>
+            <button className="dl" onClick={() => onBuy(i)}>
+              Скачать
+            </button>
             <span>{metaOf(m)}</span>
             <button className="toidx" onClick={toIndex} aria-label="К содержанию">
               ↑
