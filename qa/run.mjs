@@ -5,6 +5,8 @@ import map from './checks/map.mjs';
 import pages from './checks/pages.mjs';
 import fixes from './checks/fixes.mjs';
 import touch from './checks/touch.mjs';
+import disk from './checks/disk.mjs';
+import auth from './checks/auth.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 // QA_BASE=https://... — прогон по живому сайту вместо локальной сборки.
@@ -49,7 +51,7 @@ const results = [];
 mkdirSync(SHOTS, { recursive: true });
 /* QA_ONLY=подстрока — прогнать только нужные проверки, пока чинишь одно место */
 const only = process.env.QA_ONLY ?? '';
-const all = [...map, ...pages, ...fixes, ...touch];
+const all = [...map, ...pages, ...fixes, ...touch, ...disk, ...auth];
 const suite = only ? all.filter((c) => c.name.includes(only)) : all;
 for (const check of suite) {
   const t0 = Date.now();

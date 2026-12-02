@@ -1,0 +1,244 @@
+/* дата и время — одна строка, открывает лист «Когда» (месяц и колесо, как на карте) */
+.nv .when {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  margin-top: 6px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.nv .when span { color: var(--ink); line-height: 1; }
+.nv .when b { line-height: 1; }
+.nv .when b { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--mint-dark); }
+.nv .when:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+/* кто может загружать: один список вместо четырёх тумблеров */
+.nv .acc {
+  margin-top: 7px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.nv .acc > * { border-top: 1px solid var(--line); }
+.nv .acc > :first-child { border-top: 0; }
+.nv .ar {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nv .ar .dot {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 1.5px solid #c9c3b7;
+  background: var(--panel);
+}
+.nv .ar[aria-checked='true'] .dot {
+  border-color: var(--ink);
+  background: var(--ink);
+  box-shadow: inset 0 0 0 4px var(--panel);
+}
+.nv .ar .t {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.nv .ar .tag {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #6f6d68;
+  background: #ece8dd;
+  border-radius: 999px;
+  padding: 2px 7px;
+}
+.nv .ar .d {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #8d8a83;
+}
+
+/* лимиты под «Гости могут загружать» */
+.nv .alim,
+.nv .alist { padding: 10px 12px 12px; background: #f2eee6; }
+.nv .lhead { display: flex; align-items: center; gap: 8px; }
+.nv .lhead .flb { flex: 1; }
+.nv .lhead .cnt { font-size: 10.5px; color: #8d8a83; }
+.nv .segm.sm { flex: none; gap: 3px; margin-top: 0; padding: 2px; background: #e7e2d7; border-radius: 9px; }
+.nv .segm.sm button {
+  flex: none;
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #6f6d68;
+}
+.nv .segm.sm button.on { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+.nv .lrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 9px; font-size: 12px; }
+.nv .lrow b { font-size: 12px; font-weight: 650; }
+.nv .stp { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.nv .stp button {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  color: #5f5b52;
+  cursor: pointer;
+}
+.nv .stp b {
+  min-width: 64px;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.nv .lhint { margin-top: 9px; font-size: 10.5px; color: #8d8a83; }
+.nv .lrow.p { justify-content: flex-start; gap: 9px; }
+.nv .lrow.p b { font-weight: 650; }
+.nv .lrow.p span:last-child { color: #8d8a83; }
+.nv .av {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #e4dfd3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #4a4742;
+}
+.nv .av.add { background: none; border: 1px dashed #c9c3b7; color: #8d8a83; font-size: 14px; }
+
+/* срок и место одной строкой: подпись слева, контролы делят остаток поровну.
+   Подпись фиксированной ширины — иначе строки с разными словами не совпадают по сетке. */
+.nv .strow { display: flex; align-items: center; gap: 10px; margin-top: 18px; }
+.nv .strow .flb { flex: none; width: 104px; }
+.nv .strow + .strow { margin-top: 10px; }
+.nv .keep { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 8px; flex: 1; }
+.nv .keep .stp { min-width: 0; }
+.nv .stp.off { opacity: 0.45; }
+/* число без выбора: у места в вечере нет колеса, крутить нечего */
+.nv .stp .dwin.stat { cursor: default; text-align: center; }
+/* диск в форме: одна кнопка во всю строку, число внутри по центру */
+.nv .dbtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink);
+  cursor: pointer;
+}
+.nv .dbtn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nv .dbtn i { margin-left: auto; font-style: normal; font-size: 13px; color: #b6b0a4; line-height: 1; }
+
+/* выбор диска в листе: строка с точкой, как в списке доступа */
+.dpick { display: flex; flex-direction: column; gap: 6px; width: 100%; margin-top: 12px; }
+.dpr {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.dpr .dot { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #c9c3b7; flex: none; }
+.dpr.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.dpr.on .dot { background: var(--ink); border-color: var(--ink); }
+.dpr span:last-child { min-width: 0; }
+.dpr b { display: block; font-size: 12.5px; font-weight: 650; }
+.dpr i { display: block; margin-top: 1px; font-size: 10.5px; font-style: normal; color: var(--mut); }
+.dpr em {
+  margin-left: auto;
+  flex: none;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--acc);
+}
+.dpr.off .dot { border-style: dashed; }
+.dpr.off b { color: #4a4742; }
+.dplink { width: 100%; margin: 10px 0 12px; text-align: center; font-size: 11.5px; font-weight: 600; color: var(--mut); }
+.nv .stp .dwin {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  height: 30px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  cursor: pointer;
+}
+.nv .forever {
+  min-width: 0;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: #3f3d38;
+  cursor: pointer;
+}
+.nv .forever.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+/* колесо срока в листе: дни словами, выбранное — крупнее */
+.ksheet .kwheel { display: flex; justify-content: center; margin-top: 6px; }
+.ksheet .kwheel .drum { width: 150px; }
+.ksheet .kwheel .drum button { font-size: 15px; }
+.ksheet .kwheel .drum button.on { font-size: 19px; }
+.ksheet .khint { font-size: 10.5px; color: #8d8a83; margin-top: 10px; text-align: center; }
+.ksheet .calbtns { width: 100%; }
+.nv .stp button:disabled { color: #cfcabe; cursor: default; }

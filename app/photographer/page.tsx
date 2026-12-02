@@ -1,18 +1,26 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import AuthSheet from '@/components/AuthSheet';
 import Shell from '@/components/Shell';
+import { useAuth } from '@/lib/auth';
 import { asset, cabinet, cabinetTotals, frames, sources } from '@/lib/data';
 import { readCreated, type Created } from '@/lib/client';
 import { pending } from '@/lib/review';
 
 export default function Page() {
+  const router = useRouter();
+  const { auth, signIn } = useAuth();
+  /* лист показываем после чтения localStorage, иначе он мигнёт вошедшему */
+  const [checked, setChecked] = useState(false);
   const [created, setCreated] = useState<Created[]>([]);
   const [report, setReport] = useState(false);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => setCreated(readCreated()), []);
+  useEffect(() => setChecked(true), []);
 
   const downloadCsv = () => {
     const rows = [
@@ -195,6 +203,12 @@ export default function Page() {
             </div>
           </div>
         </>
+      )}
+
+      {/* кабинет — для фотографа: без входа он не открывается ни по прямой ссылке, ни из меню.
+          Закрыл лист — уходим на карту, пустого кабинета не показываем */}
+      {checked && !auth && (
+        <AuthSheet onClose={() => router.push('/')} onDone={(via) => signIn(via)} />
       )}
     </Shell>
   );

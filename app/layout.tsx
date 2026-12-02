@@ -1,6 +1,11 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import './globals-upload.css';
+import './globals-cab.css';
+import './globals-cal.css';
 import './event.css';
+import './event-timeline.css';
+import './event-states.css';
 import { Trail } from '@/components/Nav';
 
 export const metadata: Metadata = {

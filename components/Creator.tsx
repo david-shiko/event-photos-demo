@@ -8,14 +8,13 @@ import Qr from './Qr';
 import Sheet from './Sheet';
 import WhenSheet, { dayLabel, spanLabel, timeLabel } from './WhenSheet';
 import StoreSheet from './StoreSheet';
+import StorageRows, { Consent, DiskPick } from './Storage';
+import Limits from './Limits';
+import { DISKS, useDisks, type DiskId } from '@/lib/disk';
 import { saveCreated, useCopy } from '@/lib/client';
 import { plural } from '@/lib/data';
 
 const LINK = 'event.photos/s/mk7f2q';
-/* срок хранения: дни или бессрочно; 60 дней — столько живёт вечер по умолчанию */
-const KEEP_FROM = 30;
-const KEEP_TO = 365;
-const KEEP_STEP = 10;
 
 /* кто может загружать: четыре варианта одним списком вместо четырёх тумблеров */
 const ACCESS = [
@@ -40,6 +39,12 @@ export default function Creator() {
   /* по умолчанию вечер живёт по ссылке: карта — выбор, а не данность */
   const [vis, setVis] = useState<'link' | 'map'>('link');
   const [keep, setKeep] = useState(60); // дней хранения
+  /* один вечер — один диск: 4K и оригиналы уезжают на выбранный.
+     Лимит живёт на диске, поэтому правка отсюда видна и в облаке. */
+  const [disk, setDisk] = useState<DiskId>('yandex');
+  const { disks, setLimit, connect } = useDisks();
+  const [pickDisk, setPickDisk] = useState(false);
+  const [askDisk, setAskDisk] = useState<DiskId | null>(null);
   const [forever, setForever] = useState(false); // бессрочно: отдельной кнопкой
   const [pickKeep, setPickKeep] = useState(false);
   const [f, setF] = useState<Record<Field, string>>({
@@ -104,13 +109,9 @@ export default function Creator() {
     >
       <div className="top">
         {step === 1 ? (
-          <button className="rb" onClick={() => router.back()} aria-label="Назад">
-            ‹
-          </button>
+          <button className="rb" onClick={() => router.back()} aria-label="Назад">‹</button>
         ) : (
-          <Link className="rb" href="/photographer/" aria-label="В кабинет">
-            ‹
-          </Link>
+          <Link className="rb" href="/photographer/" aria-label="В кабинет">‹</Link>
         )}
         <span className="ttl">{step === 2 ? 'Готово' : 'Новый вечер'}</span>
         <span className="act">{step === 2 ? '6391' : 'шаг 1 из 2'}</span>
@@ -195,54 +196,12 @@ export default function Creator() {
 
                       {/* лимиты живут под тем вариантом, к которому относятся */}
                       {access === row.id && row.id === 'guests' && (
-                        <div className="alim">
-                          <div className="lhead">
-                            <span className="flb">Что принимаем</span>
-                            <span className="cnt">на файл</span>
-                          </div>
-
-                          <div className="lrow">
-                            <span>Видео до</span>
-                            <span className="stp">
-                              <button
-                                aria-label="Меньше видео"
-                                onClick={() => setVideoMb(Math.max(50, videoMb - 50))}
-                              >
-                                −
-                              </button>
-                              <b>{videoMb} МБ</b>
-                              <button
-                                aria-label="Больше видео"
-                                onClick={() => setVideoMb(Math.min(2000, videoMb + 50))}
-                              >
-                                +
-                              </button>
-                            </span>
-                          </div>
-
-                          <div className="lrow">
-                            <span>Фото до</span>
-                            <span className="stp">
-                              <button
-                                aria-label="Меньше фото"
-                                onClick={() => setPhotoMb(Math.max(5, photoMb - 5))}
-                              >
-                                −
-                              </button>
-                              <b>{photoMb} МБ</b>
-                              <button
-                                aria-label="Больше фото"
-                                onClick={() => setPhotoMb(Math.min(50, photoMb + 5))}
-                              >
-                                +
-                              </button>
-                            </span>
-                          </div>
-
-                          <div className="lhint">
-                            Больше {videoMb} МБ — гость увидит отказ до загрузки, а не через час ожидания.
-                          </div>
-                        </div>
+                        <Limits
+                          videoMb={videoMb}
+                          photoMb={photoMb}
+                          onVideo={setVideoMb}
+                          onPhoto={setPhotoMb}
+                        />
                       )}
 
                       {access === row.id && row.id === 'invited' && (
@@ -284,50 +243,17 @@ export default function Creator() {
                 </span>
               </button>
 
-              <div className="grp" aria-label="Хранение">
-                <div className="flb">Срок хранения</div>
-                <div className="keep">
-                  <span className={`stp ${forever ? 'off' : ''}`}>
-                    <button
-                      aria-label="Меньше дней"
-                      disabled={forever}
-                      onClick={() => {
-                        setForever(false);
-                        setKeep(Math.max(KEEP_FROM, keep - KEEP_STEP));
-                      }}
-                    >
-                      −
-                    </button>
-                    <button
-                      className="dwin"
-                      aria-label="Выбрать срок хранения"
-                      onClick={() => {
-                        setForever(false);
-                        setPickKeep(true);
-                      }}
-                    >
-                      {forever ? '—' : `${keep} ${plural(keep, 'день', 'дня', 'дней')}`}
-                    </button>
-                    <button
-                      aria-label="Больше дней"
-                      disabled={forever}
-                      onClick={() => {
-                        setForever(false);
-                        setKeep(Math.min(KEEP_TO, keep + KEEP_STEP));
-                      }}
-                    >
-                      +
-                    </button>
-                  </span>
-                  <button
-                    className={`forever ${forever ? 'on' : ''}`}
-                    aria-pressed={forever}
-                    onClick={() => setForever(!forever)}
-                  >
-                    Бессрочно
-                  </button>
-                </div>
-              </div>
+              <StorageRows
+                keep={keep}
+                forever={forever}
+                onKeep={setKeep}
+                onForever={setForever}
+                onWheel={() => setPickKeep(true)}
+                limit={disks[disk].limit}
+                onLimit={(v) => setLimit(disk, v)}
+                disk={disk}
+                onPickDisk={() => setPickDisk(true)}
+              />
             </div>
 
             <div className="ufoot">
@@ -357,13 +283,12 @@ export default function Creator() {
                     ? `свободная загрузка · видео до ${videoMb} МБ`
                     : ACCESS.find((x) => x.id === access)?.title}
                 </div>
+                <div className="p">4K — на {DISKS.find((d) => d.id === disk)?.title}</div>
               </div>
 
               <div className="qbox">
                 <Qr href="/e/demo/?id=mk7f2q" size={132} />
-                <div className="code">
-                  код вечера <b>6391</b>
-                </div>
+                <div className="code">код вечера <b>6391</b></div>
               </div>
 
               <div className="lnk2">{LINK}</div>
@@ -400,17 +325,11 @@ export default function Creator() {
             </div>
 
             <div className="ufoot">
-              <Link className="cta" href="/e/demo/?id=mk7f2q">
-                Открыть вечер
-              </Link>
+              <Link className="cta" href="/e/demo/?id=mk7f2q">Открыть вечер</Link>
               {at && vis === 'map' && (
-                <Link className="ghost2" style={{ marginTop: 8 }} href="/?pin=mk7f2q">
-                  Показать на карте
-                </Link>
+                <Link className="ghost2" style={{ marginTop: 8 }} href="/?pin=mk7f2q">Показать на карте</Link>
               )}
-              <Link className="ghost2" style={{ marginTop: 8 }} href="/photographer/">
-                В кабинет
-              </Link>
+              <Link className="ghost2" style={{ marginTop: 8 }} href="/photographer/">В кабинет</Link>
             </div>
           </>
         )}
@@ -423,6 +342,34 @@ export default function Creator() {
             onApply={(d) => {
               setKeep(d);
               setPickKeep(false);
+            }}
+          />
+        </Sheet>
+      )}
+
+      {pickDisk && (
+        <Sheet onClose={() => setPickDisk(false)}>
+          <DiskPick
+            settings={disks}
+            disk={disk}
+            onPick={setDisk}
+            onConnect={(id) => {
+              setPickDisk(false);
+              setAskDisk(id);
+            }}
+            onDone={() => setPickDisk(false)}
+          />
+        </Sheet>
+      )}
+
+      {askDisk && (
+        <Sheet className="dk" onClose={() => setAskDisk(null)}>
+          <Consent
+            p={DISKS.find((d) => d.id === askDisk)!}
+            onAllow={() => {
+              connect(askDisk);
+              setDisk(askDisk);
+              setAskDisk(null);
             }}
           />
         </Sheet>

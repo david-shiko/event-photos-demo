@@ -1,0 +1,289 @@
+/* ---------- низ карты: карточка, дни, лента ---------- */
+.mbottom {
+  /* лента и выбранные дни живут в мяте: красно-розовая заливка читалась как ошибка */
+  --mint: #43a37b;
+  --mint-dark: #23684b;
+  --mint-soft: #e8f3ec;
+  --mint-track: #e6efe9;
+  margin-top: auto;
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px 10px;
+  background: var(--panel);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -12px 30px rgba(20, 18, 14, 0.14);
+}
+
+.mcard {
+  margin: 0;
+  padding: 9px 12px 10px;
+  background: #f7f4ee;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.mcard .grab {
+  display: block;
+  width: 34px;
+  height: 3px;
+  border: 0;
+  padding: 0;
+  margin: 0 auto 8px;
+  border-radius: 2px;
+  background: #ddd8cd;
+  cursor: pointer;
+}
+.mcard .row { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.mcard .cv {
+  width: 46px;
+  height: 58px;
+  border-radius: 8px;
+  background-size: cover;
+  background-position: center;
+  flex: none;
+}
+.mcard .meta { flex: 1; min-width: 0; }
+.mcard .t { font-size: 14px; font-weight: 650; letter-spacing: -0.01em; }
+.mcard .l { font-size: 10.5px; color: var(--mut); margin-top: 2px; }
+.mcard .s { font-size: 10.5px; color: #3f3d38; margin-top: 5px; display: flex; align-items: center; gap: 5px; }
+.mcard .chev { color: #a8a399; font-size: 13px; }
+.mcard .thumbs { display: flex; gap: 3px; margin-top: 9px; }
+.mcard .thumbs div {
+  flex: 1;
+  padding-top: 66%;
+  border-radius: 6px;
+  background-size: cover;
+  background-position: center;
+}
+.mcard .btns { display: flex; gap: 7px; margin-top: 10px; }
+.mcard .btns .cta { flex: 1; height: 38px; font-size: 12.5px; }
+.mcard .btns .ghost { flex: none; height: 38px; padding: 0 14px; font-size: 12.5px; }
+
+.mempty {
+  margin: 0;
+  padding: 12px 13px;
+  background: #f7f4ee;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.mempty b { display: block; font-size: 13px; font-weight: 650; }
+.mempty span { display: block; margin-top: 4px; font-size: 10.5px; color: var(--mut); line-height: 1.45; }
+.mempty button {
+  margin-top: 9px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* полоса дней: не больше двух суток подряд, календарь справа */
+.dwrap { position: relative; }
+.days {
+  display: flex;
+  gap: 2px;
+  margin: 0 -4px 0;
+  padding: 0;
+  /* палец по полосе — жест: без этого браузер забирает его под прокрутку */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.days button {
+  flex: 1;
+  padding: 4px 0 3px;
+  border: 1.5px solid transparent;
+  border-radius: 13px;
+  background: none;
+  color: #3f3d38;
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  position: relative;
+}
+.days button b { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+.days button i {
+  font-style: normal;
+  font-size: 9px;
+  color: #a8a399;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+}
+.days button.on { background: var(--mint-soft); border-color: var(--mint); }
+.days button.on b, .days button.on i { color: var(--mint-dark); }
+/* диапазон читается одной полосой: рамка только у краёв */
+.days.rng button.on { border-color: transparent; border-radius: 4px; }
+.days.rng button.on.f { border-radius: 13px 4px 4px 13px; }
+.days.rng button.on.l { border-radius: 4px 13px 13px 4px; }
+.days button.cal {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: #f7f4ee;
+  color: #3f3d38;
+}
+.days button.cal:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+
+/* вторая полоса: что выбрано — дата, часы, длина — и сброс справа.
+   Стоит между днями и лентой: подпись выбора рядом с лентой, а не под ней. */
+.msum {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 4px;
+  min-height: 18px;
+}
+.msum b { font-size: 12.5px; font-weight: 650; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.msum span { font-size: 10.5px; color: var(--mut); }
+.msum button {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--mint-dark);
+  padding: 2px 0;
+  cursor: pointer;
+}
+.msum b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msum span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.msum .rst {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #8d8a83;
+  padding: 4px;
+}
+.msum .rst:hover { color: var(--mint-dark); }
+.msum .rst svg { display: block; }
+
+/* лента суток: ползунок по выбранным суткам, прокрутки нет */
+.rail {
+  position: relative;
+  height: 38px;
+  margin: 4px 0 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.rail:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; border-radius: 12px; }
+.rtrack { position: absolute; left: 16px; right: 16px; top: 0; bottom: 0; }
+.rbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 10px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--mint-track);
+}
+/* часовые деления: одно деление — час, поэтому окно в 5 часов читается как пять клеток */
+.rbar::after,
+.rfill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: repeating-linear-gradient(
+    to right,
+    rgba(35, 104, 75, 0.22) 0 1px,
+    transparent 1px var(--h, 4.17%)
+  );
+}
+.rfill::after {
+  background-image: repeating-linear-gradient(
+    to right,
+    rgba(255, 255, 255, 0.42) 0 1px,
+    transparent 1px var(--h, 4.17%)
+  );
+}
+/* стык суток: белая черта в тёмном крае видна и на зелёной заливке, и на светлом треке */
+.rcut {
+  position: absolute;
+  top: 2px;
+  height: 24px;
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(22, 24, 28, 0.42);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.rfill {
+  position: absolute;
+  top: 10px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--mint);
+  cursor: grab;
+  touch-action: none;
+}
+.rfill:active { cursor: grabbing; }
+.rkn {
+  position: absolute;
+  top: 0;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 2.5px solid var(--mint);
+  box-shadow: 0 2px 6px rgba(40, 30, 18, 0.16);
+  cursor: ew-resize;
+  touch-action: none;
+}
+/* кружок 20 px, палец — шире */
+.rkn::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 38px;
+  height: 38px;
+  transform: translate(-50%, -50%);
+}
+.rkn.l { z-index: 3; }
+.rtick { position: absolute; top: 22px; }
+.rtick i {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  width: 1px;
+  height: 4px;
+  background: #e0dbcf;
+}
+.rtick em {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translateX(-50%);
+  font-style: normal;
+  font-size: 10.5px;
+  color: #a29c90;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+

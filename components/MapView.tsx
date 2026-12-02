@@ -4,58 +4,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Shell from './Shell';
 import LiveMap, { type Blank } from './LiveMap';
+import Account from './Account';
+import AuthSheet from './AuthSheet';
 import Sheet from './Sheet';
 import DayStrip from './DayStrip';
 import TimeRail, { DAY, type Win } from './TimeRail';
 import CalendarSheet from './CalendarSheet';
-import { asset, clockOf, DAYS, eventSpan, frames, mapEvents, placeOf, plural, type MapEvent } from '@/lib/data';
+import MapSheets from './map/MapSheets';
+import { asset, clockOf, DAYS, eventSpan, frames, placeOf, plural, type MapEvent } from '@/lib/data';
+import { BACK, END, OPEN, RST, START, WIN_KEY, onMap, startWin, winOf } from './map/window';
 import { markListBack, readCreated, takeListBack, type Created } from '@/lib/client';
+import { useAuth } from '@/lib/auth';
 
-const NOW = 1440 + 21 * 60 + 40; // 11 июля, 21:40 — «сейчас» в демо
-const START = 0; // 10 июля, 00:00
-const END = 7 * 1440; // 17 июля, 00:00
-/* Окно по умолчанию — «сейчас» и шесть часов в обе стороны. Сброс возвращает к нему,
-   а не к придуманному вечеру: карта открывается на том, что идёт прямо сейчас.
-   Края ставим на целый час: иначе кружки висят между делениями ленты, и выбор
-   «19:40–23:40» на шкале часов читается как обрубок у полуночи. */
-const hourOf = (m: number) => Math.round(m / 60) * 60;
-const OPEN: Win = [hourOf(NOW - 360), hourOf(NOW + 360)];
-
-const onMap = mapEvents.filter((e) => !e.hidden);
-
-/* стрелка сброса: возвращает окно к «сейчас» ± шесть часов */
-const RST = () => (
-  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M4.6 9.4A8 8 0 1 1 5.2 15" />
-    <path d="M4.2 4.4v5.2h5.2" />
-  </svg>
-);
-
-/* окно вокруг вечера: за полчаса до начала и после конца */
-const winOf = (e: MapEvent): Win => {
-  const { start, end } = eventSpan(e);
-  return [Math.max(START, start - 30), Math.min(END, end + 30)];
-};
-
-/* вернулись из вечера: окно и камера те же, что были при уходе.
-   Своя память, а не окно по умолчанию, иначе фильтр сбрасывался на каждом возврате. */
-const BACK = 'ep:map-back';
-const WIN_KEY = 'ep:map-win';
-
-const startWin = (): Win => {
-  try {
-    if (sessionStorage.getItem(BACK) !== '1') return OPEN;
-    if (new URLSearchParams(window.location.search).get('pin')) return OPEN;
-    const raw = JSON.parse(sessionStorage.getItem(WIN_KEY) ?? 'null') as unknown;
-    if (!Array.isArray(raw) || raw.length !== 2) return OPEN;
-    const [a, b] = raw as [number, number];
-    if (![a, b].every((v) => typeof v === 'number' && Number.isFinite(v))) return OPEN;
-    if (a < 0 || b > 7 * 1440 || b - a < 180) return OPEN;
-    return [a, b];
-  } catch {
-    return OPEN;
-  }
-};
 
 export default function MapView() {
   const router = useRouter();
@@ -65,6 +25,10 @@ export default function MapView() {
   const [cluster, setCluster] = useState<MapEvent[] | null>(null);
   /* точка, где держали палец: вечер встанет ровно сюда, а не в чужой */
   const [blank, setBlank] = useState<Blank | null>(null);
+  const { auth, signIn, signOut } = useAuth();
+  /* адрес формы, которую человек уже попросил: после входа она откроется сама */
+  const [gate, setGate] = useState<string | null>(null);
+  const [login, setLogin] = useState(false);
   const [created, setCreated] = useState<Created[]>([]);
   const [cal, setCal] = useState(false);
   const [list, setList] = useState(false);
@@ -238,8 +202,15 @@ export default function MapView() {
       at: `${blank.lat.toFixed(5)},${blank.lng.toFixed(5)}`,
       near: place?.name ?? '',
       day: DAYS[dayA].label,
-    });
-    router.push(`/new/?${q.toString()}`);
+    }).toString();
+    /* вход просим здесь: человек уже ткнул в карту, намерение выражено, координаты не потеряются */
+    if (!auth) {
+      setBlank(null);
+      setGate(q);
+      setLogin(true);
+      return;
+    }
+    router.push(`/new/?${q}`);
   };
 
   return (
@@ -273,13 +244,16 @@ export default function MapView() {
 
 
         {!list && (
-          <button
-            className="mslist"
-            onClick={() => setList(true)}
-            aria-label={`Список событий: ${shown.length}`}
-          >
-            Список {shown.length}
-          </button>
+          <>
+            <button
+              className="mslist"
+              onClick={() => setList(true)}
+              aria-label={`Список событий: ${shown.length}`}
+            >
+              Список {shown.length}
+            </button>
+            <Account auth={auth} onSignIn={() => setLogin(true)} onSignOut={signOut} />
+          </>
         )}
 
         {list && (
@@ -369,17 +343,32 @@ export default function MapView() {
         </div>
       </div>
 
-      {blank && (
-        <Sheet onClose={() => setBlank(null)} closeLabel="Отмена">
-          <div className="st">Новый вечер здесь</div>
-          <div className="addr">{place ? `${place.name} · ${place.addr}` : 'Москва'}</div>
-          <div className="coord">
-            {blank.lat.toFixed(5)}, {blank.lng.toFixed(5)}
-          </div>
-          <button className="primary solo" onClick={createHere}>
-            Создать вечер здесь
-          </button>
-        </Sheet>
+      <MapSheets
+        blank={blank}
+        place={place}
+        cluster={cluster}
+        onCreateHere={createHere}
+        onPick={pickPin}
+        onCloseBlank={() => setBlank(null)}
+        onCloseCluster={() => setCluster(null)}
+      />
+
+      {login && (
+        <AuthSheet
+          onClose={() => {
+            setLogin(false);
+            /* закрыл лист — забыли и адрес: иначе он выстрелит при следующем входе */
+            setGate(null);
+          }}
+          onDone={(via) => {
+            signIn(via);
+            setLogin(false);
+            if (!gate) return;
+            const q = gate;
+            setGate(null);
+            router.push(`/new/?${q}`);
+          }}
+        />
       )}
 
       {cal && (
@@ -395,26 +384,6 @@ export default function MapView() {
             }}
             onClose={() => setCal(false)}
           />
-        </Sheet>
-      )}
-
-      {cluster && (
-        <Sheet onClose={() => setCluster(null)} className="clist">
-          <div className="st">
-            {cluster[0].venue} · {cluster.length} {plural(cluster.length, 'вечер', 'вечера', 'вечеров')}
-          </div>
-          {cluster.slice(0, 15).map((e) => (
-            <button key={e.id} className="srow" onClick={() => pickPin(e.id)}>
-              <span className="cv" style={{ backgroundImage: `url(${e.img})` }} />
-              <span className="m">
-                <b>{e.title}</b>
-                <i>
-                  {e.when.split(', ')[1]} · {e.frames > 0 ? frames(e.frames) : 'кадров пока нет'}
-                </i>
-              </span>
-              <span className="ch">›</span>
-            </button>
-          ))}
         </Sheet>
       )}
 

@@ -13,6 +13,7 @@ const NAV = [
   { href: '/u/', label: 'Загрузка', icon: '3' },
   { href: '/photographer/', label: 'Кабинет', icon: '4' },
   { href: '/new/', label: 'Новый вечер', icon: '5' },
+  { href: '/disk/', label: 'Облако', icon: '6' },
 ];
 
 const total = mapEvents.reduce((s, e) => s + e.frames, 0);

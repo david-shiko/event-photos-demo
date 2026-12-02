@@ -1,0 +1,57 @@
+/* ---------- кабинет ---------- */
+.cab { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 22px; background: #f7f4ee; }
+.cab .hi { padding: 16px 16px 0; }
+.cab .hi .n { font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
+.cab .hi .m { font-size: 11.5px; color: var(--mut); margin-top: 4px; }
+.cab .nums {
+  display: flex; gap: 8px; padding: 14px 16px 0;
+}
+.cab .nums .c {
+  flex: 1; background: var(--panel); border-radius: 14px; padding: 12px;
+  border: 1px solid var(--line);
+}
+.cab .nums .c .v { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.cab .nums .c .k { font-size: 10px; color: var(--mut); margin-top: 2px; }
+.cab .rev {
+  display: flex; align-items: center; gap: 11px; margin: 8px 16px 0; padding: 11px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  color: inherit; text-decoration: none;
+}
+.cab .rev .i {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--soft); color: var(--ink);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.cab .rev .tx { min-width: 0; flex: 1; }
+.cab .rev b { display: block; font-size: 12.5px; font-weight: 650; }
+.cab .rev span { display: block; margin-top: 2px; font-size: 10.5px; color: var(--mut); }
+.cab .rev .ch { flex: none; color: #c9c4b9; font-size: 16px; line-height: 1; }
+
+.cab .sec { margin: 16px 16px 0; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: #8d8a83; font-weight: 650; }
+.cab .ev { display: block; color: inherit; text-decoration: none; margin: 8px 16px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 11px; }
+.cab .ev .r { display: flex; gap: 11px; }
+.cab .ev .im { width: 46px; height: 58px; border-radius: 7px; background-size: cover; background-position: center; flex: none; }
+.cab .ev .t { font-size: 13px; font-weight: 650; }
+.cab .ev .l { font-size: 10.5px; color: var(--mut); margin-top: 2px; }
+.cab .ev .st {
+  display: inline-block; margin-top: 6px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.02em;
+  padding: 2px 7px; border-radius: 99px; background: #eef4ea; color: #2f7a4c;
+}
+.cab .ev .st.draft { background: #f2eee5; color: #7a7365; }
+.cab .ev .r2 {
+  display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; padding-top: 9px;
+  border-top: 1px solid var(--soft); font-size: 10.5px; color: #3f3d38;
+}
+.cab .ev .r2 span b { font-weight: 650; font-variant-numeric: tabular-nums; }
+.cab .ev .note { margin-left: auto; color: var(--mut); }
+.cab .new { margin: 14px 16px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 13px; }
+.cab .new .t { font-size: 12.5px; font-weight: 650; }
+.cab .new .d { font-size: 11px; color: var(--mut); margin-top: 3px; line-height: 1.45; }
+.cab .new .b { display: flex; gap: 8px; margin-top: 11px; }
+.cab .new .b > * {
+  flex: 1; height: 36px; border-radius: 10px; border: 0; font-size: 12px; font-weight: 650;
+  display: flex; align-items: center; justify-content: center; cursor: pointer; font-family: inherit;
+}
+.cab .new .b .p { background: var(--ink); color: #fff; }
+.cab .new .b .s { background: var(--soft); color: #26282c; }
+

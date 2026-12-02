@@ -1,0 +1,133 @@
+/* ---------- вечер без кадров ---------- */
+.pre { flex: 1; overflow-y: auto; background: var(--panel); padding: 18px 16px 26px; }
+.pre .ph3 { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+.pre .pd { font-size: 12.5px; color: #5c5a55; line-height: 1.55; margin-top: 7px; }
+.pre .prel {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 16px; padding: 11px 12px; background: var(--soft); border-radius: 12px;
+  font-size: 11.5px; color: #3f3d38;
+}
+.pre .prel .ghost2 {
+  height: 34px; padding: 0 12px; border-radius: 99px; border: 0; background: var(--panel);
+  font-size: 11.5px; font-weight: 650; cursor: pointer; color: var(--ink);
+}
+.dot-wait { width: 6px; height: 6px; border-radius: 50%; background: #d9a13b; display: inline-block; }
+
+/* ---------- не найдено ---------- */
+.miss { flex: 1; background: var(--panel); padding: 56px 20px 24px; text-align: center; }
+.miss .mt { font-size: 19px; font-weight: 650; letter-spacing: -0.01em; }
+.miss .md { font-size: 12.5px; color: #5c5a55; line-height: 1.55; margin-top: 8px; }
+.miss .ma { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
+.miss .ma a {
+  height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  font-size: 12.5px; font-weight: 650;
+}
+.miss .ma a.p { background: var(--ink); color: #fff; }
+.miss .ma a.ghost2 { background: var(--soft); color: #26282c; }
+.miss .mh { font-size: 11px; color: #8d8a83; line-height: 1.5; margin-top: 14px; }
+
+/* ---------- цели не мельче 44 ---------- */
+.lb .nav { width: 44px; height: 44px; }
+.lb .rb { width: 44px; height: 44px; }
+
+/* ---------- «что дальше» на пустом вечере ---------- */
+/* QR стоит сразу под ссылкой: фотограф печатает его на карточках в день съёмки,
+   а не через три недели, когда приедет пул */
+.pre .preq { margin-top: 14px; display: flex; justify-content: center; }
+.pre .preq img { border-radius: 12px; background: var(--panel); padding: 6px; }
+
+/* ---------- почему не нашлось ---------- */
+.miss .why { margin-top: 20px; text-align: left; border-top: 1px solid var(--soft); }
+.miss .why .w { display: flex; flex-direction: column; gap: 1px; padding: 9px 0; border-bottom: 1px solid var(--soft); }
+.miss .why b { font-size: 11.5px; font-weight: 650; }
+.miss .why span { font-size: 10.5px; color: var(--mut); line-height: 1.4; }
+
+/* ---------- лист входа: провайдеры, подпись, поле ---------- */
+/* лист входа: поле и кнопка те же, что в форме вечера */
+/* пять провайдеров иконками в ряд: 44 px тап каждый, не столбик */
+.sheet .apick { display: flex; gap: 14px; justify-content: center; margin-top: 16px; }
+.sheet .aplog {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 3px rgba(20, 18, 14, 0.07);
+  cursor: pointer;
+}
+.sheet .aplog b { font-size: 21px; font-weight: 700; line-height: 1; }
+.sheet .aplog .m-ya { color: #fc3f1d; }
+.sheet .aplog .m-vk,
+.sheet .aplog .m-mail {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  color: #fff;
+  font-size: 10.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sheet .aplog .m-vk { background: #0077ff; }
+.sheet .aplog .m-mail { background: #005ff9; font-size: 15px; }
+/* «Войти по телефону» — подпись к полю, не отдельная кнопка: телефон вводится тут же */
+.sheet .apbold {
+  width: 100%;
+  margin-top: 18px;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+}
+/* «Или» жирным с большой, «войти по телефону» обычным: строка — подпись к полю, не заголовок */
+.sheet .apbold b { font-weight: 650; }
+.sheet .afld { width: 100%; margin-top: 6px; }
+.sheet .afld .flb {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8d8a83;
+  font-weight: 650;
+}
+.sheet .afld input {
+  width: 100%;
+  height: 40px;
+  margin-top: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  padding: 0 11px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.sheet .afld input:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+.sheet .acta {
+  width: 100%;
+  height: 44px;
+  margin-top: 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.sheet .acta:disabled { opacity: 0.45; cursor: default; }
+.sheet .aback {
+  margin-top: 9px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  color: var(--mut);
+  text-decoration: underline;
+  cursor: pointer;
+}
