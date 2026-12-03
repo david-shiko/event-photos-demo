@@ -1,13 +1,13 @@
-// Страницы мероприятия: содержание, создание без оплаты и цена.
+// Страницы вечера: содержание, создание без оплаты и цена.
 
 import { clearGuest, signIn } from './helpers.mjs';
 
 export default [
   {
-    name: 'мероприятие: содержание ведёт к секции на том же экране',
+    name: 'вечер: содержание ведёт к секции на том же экране',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.eidx a').length > 0, 15000, 'содержание мероприятия');
+      await h.waitFor(() => document.querySelectorAll('.eidx a').length > 0, 15000, 'содержание вечера');
       const s = await h.page.evaluate(() => ({
         rows: document.querySelectorAll('.eidx a').length,
         secs: document.querySelectorAll('.eve-sec').length,
@@ -79,11 +79,11 @@ export default [
       h.ok(Math.abs(jump.head) <= 1, `заголовок секции не встал к верху списка: ${jump.head} px`);
       h.ok(jump.tiles > 0, 'в секции нет кадров');
       h.ok(!jump.lightbox, 'переход открыл лайтбокс');
-      h.eq(jump.path, `${h.prefix}/e/7kd2qf9xm/`, 'переход сменил адрес мероприятия');
+      h.eq(jump.path, `${h.prefix}/e/7kd2qf9xm/`, 'переход сменил адрес вечера');
     },
   },
   {
-    name: 'создание: демо-мероприятие создаётся без оплаты',
+    name: 'создание: демо-вечер создаётся без оплаты',
     run: async (h) => {
       await h.go('/new');
       await h.waitFor(() => document.querySelectorAll('.cta').length > 0, 15000, 'шаг 1');
@@ -93,17 +93,16 @@ export default [
         text: document.body.innerText.replace(/\s+/g, ' '),
         created: localStorage.getItem('ep.created'),
       }));
-      h.ok(!!s.created, 'в localStorage нет созданного мероприятия');
+      h.ok(!!s.created, 'в localStorage нет созданного вечера');
       h.ok(!/Оплатить|оплат|₽/.test(s.text), `на экране создания снова деньги: ${s.text.slice(0, 160)}`);
       h.ok(/храним 60 дней/.test(s.text), `выбранное хранение не доехало до «Готово»: ${s.text.slice(0, 160)}`);
     },
   },
   {
-    name: 'деньги: цена есть у гостя и в кабинете, но не в форме и на карте',
+    name: 'цена: нигде не просят денег',
     run: async (h) => {
-      /* платная ветка: цена кадра живёт на экране мероприятия, деньги месяца — в кабинете.
-         Форма создания и карта по-прежнему не продают ничего. */
-      for (const p of ['/', '/new/', '/u/']) {
+      /* бесплатно — значит на всех экранах ни цены, ни шага оплаты, ни суммы за месяц */
+      for (const p of ['/', '/new/', '/photographer/', '/e/7kd2qf9xm/', '/u/']) {
         await h.go(p);
         await h.waitFor(
           () => document.body.innerText.replace(/\s+/g, ' ').length > 120,
@@ -118,16 +117,6 @@ export default [
           `${p}: оплата — «${(t.match(/.{0,40}(оплат|платёж|подписк).{0,40}/i) ?? [''])[0]}»`,
         );
       }
-      /* у гостя цена не висит на экране: она в счёте, который открывается кнопкой */
-      await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => !!document.querySelector('.estats'), 20000, 'шапка мероприятия');
-      const ev = await h.page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
-      h.ok(!/К оплате/.test(ev), 'счёт открыт до нажатия');
-      await h.click(h.page, '.estats .dl');
-      await h.waitFor(() => !!document.querySelector('.sheet .cta'), 8000, 'счёт');
-      const bill = await h.page.evaluate(() => document.querySelector('.sheet')?.innerText ?? '');
-      h.ok(/₽/.test(bill), `в счёте нет цены: ${bill.replace(/\s+/g, ' ').slice(0, 120)}`);
-      h.ok(/К оплате/.test(bill), 'в счёте нет строки «К оплате»');
     },
   },
 ];

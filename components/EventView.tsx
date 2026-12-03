@@ -3,8 +3,6 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Lightbox from './Lightbox';
-import PaySheet, { type PayKind } from './PaySheet';
-import { framePrice } from '@/lib/pricing';
 import PreEvent from './PreEvent';
 import ShareSheet from './ShareSheet';
 import Shell from './Shell';
@@ -40,10 +38,6 @@ export default function EventView({ id }: { id: string }) {
   const [sheet, setSheet] = useState(false);
   /* что скрыть у этой ссылки: две независимые галки, по умолчанию ничего */
   const [hideQ, setHideQ] = useState({ time: false, place: false });
-  /* что человек покупает: мероприятие, момент или выбранные кадры */
-  const [pay, setPay] = useState<PayKind | null>(null);
-  /* демо: ?pay=fail заставляет банк отказать — чтобы отказ можно было показать */
-  const [decline, setDecline] = useState(false);
   /* тихая ссылка: ?h=1 скрывает время, ?p=1 — место. Режим живёт в адресе,
      поэтому скопированная ссылка остаётся тихой у получателя */
   const [quiet, setQuiet] = useState({ time: false, place: false });
@@ -153,7 +147,6 @@ export default function EventView({ id }: { id: string }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (lb) setLb(null);
-      else if (pay) setPay(null);
       else if (sheet) setSheet(false);
       else if (selecting) {
         setSelecting(false);
@@ -162,11 +155,7 @@ export default function EventView({ id }: { id: string }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [lb, pay, sheet, selecting]);
-
-  useEffect(() => {
-    setDecline(new URLSearchParams(window.location.search).get('pay') === 'fail');
-  }, []);
+  }, [lb, sheet, selecting]);
 
   const toggle = (id: number) =>
     setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -280,9 +269,6 @@ export default function EventView({ id }: { id: string }) {
               </Link>
             </>
           )}
-          <button className="dl" onClick={() => setPay({ type: 'evening' })}>
-            Скачать
-          </button>
         </div>
 
         {/* строка авторов: кадры идут за ней, поэтому фильтр стоит над первым моментом */}
@@ -311,7 +297,6 @@ export default function EventView({ id }: { id: string }) {
           onTap={tap}
           onLong={long}
           hideTime={quiet.time}
-          onBuy={(i) => setPay({ type: 'moment', name: moments[i].label, frames: moments[i].count })}
         />
       </div>
 
@@ -335,7 +320,7 @@ export default function EventView({ id }: { id: string }) {
             <button
               className="primary"
               disabled={picked.length === 0}
-              onClick={() => setPay({ type: 'basket', count: picked.length })}
+              onClick={() => saveFrames(photos.filter((p) => picked.includes(p.id)), event.id)}
             >
               Скачать {picked.length || ''}
             </button>
@@ -343,37 +328,7 @@ export default function EventView({ id }: { id: string }) {
         </div>
       )}
 
-      {lb && (
-        <Lightbox
-          photos={moments[lb.sec].photos}
-          start={lb.at}
-          onClose={() => setLb(null)}
-          onBuy={() => setPay({ type: 'basket', count: 1 })}
-          priceLabel={`${framePrice(true)} ₽`}
-        />
-      )}
-
-      {pay && (
-        <PaySheet
-          kind={pay}
-          eventTitle={event.title}
-          eventDate={event.date}
-          eventFrames={photos.length}
-          moments={moments.length}
-          early
-          decline={decline}
-          onClose={() => setPay(null)}
-          onDownload={() => {
-            const list =
-              pay.type === 'evening'
-                ? photos
-                : pay.type === 'moment'
-                  ? (moments.find((m) => m.label === pay.name)?.photos ?? [])
-                  : photos.filter((p) => picked.includes(p.id));
-            saveFrames(list, event.id);
-          }}
-        />
-      )}
+      {lb && <Lightbox photos={moments[lb.sec].photos} start={lb.at} onClose={() => setLb(null)} />}
 
       {sheet && (
         <ShareSheet

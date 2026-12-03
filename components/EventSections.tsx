@@ -25,7 +25,6 @@ export default function EventSections({
   picked,
   onTap,
   onLong,
-  onBuy,
   hideTime = false,
 }: {
   moments: Moment[];
@@ -33,8 +32,6 @@ export default function EventSections({
   picked: number[];
   onTap: (id: number) => void;
   onLong: (id: number) => void;
-  /* белая кнопка у названия секции: покупается этот момент, а не всё мероприятие */
-  onBuy: (i: number) => void;
   /* у тихой ссылки часы моментов не показываем */
   hideTime?: boolean;
 }) {
@@ -138,9 +135,6 @@ export default function EventSections({
             }}
           >
             <b>{m.label}</b>
-            <button className="dl" onClick={() => onBuy(i)}>
-              Скачать
-            </button>
             <span>{metaOf(m, hideTime)}</span>
             <button className="toidx" onClick={toIndex} aria-label="К содержанию">
               ↑

@@ -8,15 +8,10 @@ export default function Lightbox({
   photos,
   start,
   onClose,
-  onBuy,
-  priceLabel,
 }: {
   photos: Photo[];
   start: number;
   onClose: () => void;
-  /* кадр платный: вместо прямой ссылки открывается счёт на один кадр */
-  onBuy: () => void;
-  priceLabel: string;
 }) {
   const [i, setI] = useState(Math.min(start, photos.length - 1));
   const [liked, setLiked] = useState<number[]>([]);
@@ -78,9 +73,13 @@ export default function Lightbox({
           >
             ♥ {photo.likes + (isLiked ? 1 : 0)}
           </button>
-          <button className="save" onClick={onBuy}>
-            ↓ Скачать · {priceLabel}
-          </button>
+          <a
+            className="save"
+            href={photo.img}
+            download={`vecher-${photo.id + 1}.${photo.video ? 'mp4' : 'jpg'}`}
+          >
+            ↓ Скачать
+          </a>
         </div>
       </div>
     </div>

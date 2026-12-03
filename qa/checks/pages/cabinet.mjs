@@ -20,7 +20,7 @@ export default [
       );
       await signIn(h);
       await h.go('/photographer/');
-      await h.waitFor(() => !!document.querySelector('.cab .pay'), 15000, 'кабинет');
+      await h.waitFor(() => !!document.querySelector('.cab .new'), 15000, 'кабинет');
       const before = await h.page.evaluate(() => {
         const c = document.querySelector('.cab');
         return {
@@ -37,7 +37,7 @@ export default [
       const after = await h.page.evaluate(() => {
         const c = document.querySelector('.cab');
         const cr = c.getBoundingClientRect();
-        const plate = document.querySelector('.cab .pay').getBoundingClientRect();
+        const plate = document.querySelector('.cab .new').getBoundingClientRect();
         return { top: Math.round(c.scrollTop), plate: Math.round(plate.bottom), bottom: Math.round(cr.bottom) };
       });
       h.ok(after.top > 0, 'колесо не прокрутило кабинет');
