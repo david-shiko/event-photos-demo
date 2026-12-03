@@ -1,22 +1,22 @@
 /*
  * Ценовая политика демо. Живёт только в ветке `monetization`.
  *
- * Три ступени и одно правило на всех: кадр дороже момента, момент дороже вечера,
- * любая корзина упирается в цену вечера. Сумма моментов всегда дороже вечера
- * на MOMENT_STOCK — иначе вечер можно собрать по частям и он не нужен.
+ * Три ступени и одно правило на всех: кадр дороже момента, момент дороже мероприятия,
+ * любая корзина упирается в цену мероприятия. Сумма моментов всегда дороже мероприятия
+ * на MOMENT_STOCK — иначе мероприятие можно собрать по частям и оно не нужно.
  */
 
 /** Одиночный кадр вне пакета. Намеренно дорогой: он не товар, а якорь. */
 export const FRAME_PRICE = 2;
 
-/** Сумма всех моментов относительно вечера. 1.2 = вечер выгоднее на 17%. */
+/** Сумма всех моментов относительно мероприятия. 1.2 = мероприятие выгоднее на 17%. */
 export const MOMENT_STOCK = 1.2;
 
-/** Покадровая скидка в начале вечера: первый час кадр вдвое дешевле. */
+/** Покадровая скидка в начале мероприятия: первый час кадр вдвое дешевле. */
 export const EARLY_HOURS = 1;
 export const EARLY_FACTOR = 0.5;
 
-/** Лестница вечера: сколько кадров — за сколько. Отсюда выводится всё остальное. */
+/** Лестница мероприятия: сколько кадров — за сколько. Отсюда выводится всё остальное. */
 const LADDER: ReadonlyArray<readonly [limit: number, price: number]> = [
   [150, 100],
   [400, 200],
@@ -24,7 +24,7 @@ const LADDER: ReadonlyArray<readonly [limit: number, price: number]> = [
   [Infinity, 400],
 ];
 
-/** Цена вечера целиком: единственное, что назначает фотограф. */
+/** Цена мероприятия целиком: единственное, что назначает фотограф. */
 export function eveningPrice(frames: number): number {
   for (const [limit, price] of LADDER) {
     if (frames <= limit) return price;
@@ -38,15 +38,15 @@ export function framePrice(early = false): number {
 }
 
 /**
- * Цена одного момента. Моментов в вечере K, их сумма даёт MOMENT_STOCK вечера,
- * поэтому большой вечер продаёт момент дешевле — доля та же, кадров больше.
+ * Цена одного момента. Моментов в мероприятии K, их сумма даёт MOMENT_STOCK мероприятия,
+ * поэтому большое мероприятие продаёт момент дешевле — доля та же, кадров больше.
  */
 export function momentPrice(frames: number, moments: number): number {
   const k = Math.max(1, moments);
   return Math.round((eveningPrice(frames) * MOMENT_STOCK) / k);
 }
 
-/** Корзина выбранных кадров: покадрово, но не дороже вечера. */
+/** Корзина выбранных кадров: покадрово, но не дороже мероприятия. */
 export function basketPrice(frames: number, count: number, early = false): number {
   return Math.min(framePrice(early) * count, eveningPrice(frames));
 }
@@ -60,7 +60,7 @@ export type QuoteItem = {
 };
 
 /**
- * Счёт гостя. `paid` — сколько он уже отдал за моменты этого вечера:
+ * Счёт гостя. `paid` — сколько он уже отдал за моменты этого мероприятия:
  * уходит отрицательной строкой, итог не опускается ниже нуля.
  */
 export function quote(opts: {
@@ -76,7 +76,7 @@ export function quote(opts: {
   const items: QuoteItem[] = [];
 
   if (whole) {
-    items.push({ kind: 'evening', label: 'Весь вечер', amount: eveningPrice(frames) });
+    items.push({ kind: 'evening', label: 'Всё мероприятие', amount: eveningPrice(frames) });
   } else if (opts.momentIndex !== undefined) {
     items.push({
       kind: 'moment',
@@ -96,7 +96,7 @@ export function quote(opts: {
   const gross = items.reduce((sum, i) => sum + i.amount, 0);
   const capped = Math.min(gross, eveningPrice(frames));
   if (capped < gross) {
-    items.push({ kind: 'evening', label: 'Не больше вечера', amount: capped - gross });
+    items.push({ kind: 'evening', label: 'Не больше мероприятия', amount: capped - gross });
   }
 
   const credit = Math.min(paid, capped);

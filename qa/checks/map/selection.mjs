@@ -24,14 +24,14 @@ export default [
     },
   },
   {
-    name: 'пустое окно: «к нему» возвращает на вечер',
+    name: 'пустое окно: «к нему» возвращает на мероприятие',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
       await h.click(h.page, '.days button', 6);
       await h.sleep(900);
       const empty = await state(h.page);
-      h.ok(empty.empty, 'на пустом дне показана карточка вечера, а не «пока пусто»');
+      h.ok(empty.empty, 'на пустом дне показана карточка мероприятия, а не «пока пусто»');
       h.ok(empty.sumB.includes('16 июля'), `в строке выбора «${empty.sumB}»`);
       await h.click(h.page, '.mempty button');
       await h.sleep(1100);
@@ -49,7 +49,7 @@ export default [
       await h.waitFor(() => !!document.querySelector('.rfill'), 15000, 'окно промежутка');
       await h.page.evaluate(() => document.querySelector('.rail').focus());
       const a = await state(h.page);
-      /* влево: у вечера есть куда ехать, вправо окно уже упёрлось в конец суток */
+      /* влево: у мероприятия есть куда ехать, вправо окно уже упёрлось в конец суток */
       await h.page.keyboard.press('ArrowLeft');
       await h.sleep(500);
       const b = await state(h.page);

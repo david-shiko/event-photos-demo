@@ -22,7 +22,7 @@ export type PinsEnv = MapBase &
     setBelow: (v: boolean) => void;
   };
 
-/* два и больше вечера в одном пятне — стопка (design.md §3.5).
+/* два и больше мероприятий в одном пятне — стопка (design.md §3.5).
    Одиночный пин из кластера прятал соседей: их не было видно и некуда нажать. */
 const STACK_MIN = 2;
 
@@ -67,7 +67,7 @@ export const syncPins = (env: PinsEnv) => {
     /* радиус — пин на входе в уровень: пара, которая на входе ещё слипается,
        остаётся стопкой, а разошедшаяся — двумя пинами. К концу уровня пины
        подрастают и могут соприкоснуться на пару пикселей — это меньшее зло,
-       чем лишняя стопка там, где вечера уже стоят порознь. */
+       чем лишняя стопка там, где мероприятия уже стоят порознь. */
     const index = new Supercluster<{ ids: string[] }, { ids: string[] }>({
       radius: Math.max(58, PIN(level)),
       maxZoom: 14,
@@ -99,7 +99,7 @@ export const syncPins = (env: PinsEnv) => {
     env.groups.current = next;
 
     const keys = new Set(next.map((g) => g.items.map((i) => i.id).sort().join('+')));
-    /* снятые плашки — на склад: подпись переезжает на метку того же вечера */
+    /* снятые плашки — на склад: подпись переезжает на метку того же мероприятия */
     const stock = env.chipStock.current;
     stock.clear();
     env.pins.current.forEach((marker, key) => {
@@ -120,12 +120,12 @@ export const syncPins = (env: PinsEnv) => {
       if (!marker) {
         const el = document.createElement('button');
         el.type = 'button';
-        /* какие вечера в этой метке: по ним включается выделение без пересборки */
+        /* какие мероприятия в этой метке: по ним включается выделение без пересборки */
         el.dataset.ids = key;
         el.className = stack ? 'lstack' : `lpin ${lead.soon ? 'soon' : ''} ${lead.locked ? 'lock' : ''}`;
         if (stack) {
           el.dataset.venue = lead.venue;
-          /* полный список вечеров: подпись режет себя сама, если места мало */
+          /* полный список мероприятий: подпись режет себя сама, если места мало */
           el.dataset.titles = JSON.stringify(g.items.map((i) => i.title));
           el.innerHTML =
             `<b>${g.items.length}</b><span class="nm nm-b">` +

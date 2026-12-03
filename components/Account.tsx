@@ -47,6 +47,9 @@ export default function Account({
         <>
           <button className="mcloser" onClick={() => setOpen(false)} aria-label="Закрыть меню" />
           <div className="amenu">
+            <Link href="/account/" onClick={() => setOpen(false)}>
+              Мои данные
+            </Link>
             <Link href="/photographer/" onClick={() => setOpen(false)}>
               Кабинет
             </Link>

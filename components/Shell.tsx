@@ -4,16 +4,18 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { mapEvents, evenings, frames } from '@/lib/data';
 
-/* пример вечера для меню — первый из данных, а не записанный в код адрес */
+/* пример мероприятия для меню — первый из данных, а не записанный в код адрес */
 const sample = mapEvents.find((e) => e.featured) ?? mapEvents[0];
 
 const NAV = [
   { href: '/', label: 'Карта', icon: '1' },
-  { href: `/e/${sample.id}/`, label: 'Вечер', icon: '2' },
+  { href: `/e/${sample.id}/`, label: 'Мероприятие', icon: '2' },
   { href: '/u/', label: 'Загрузка', icon: '3' },
   { href: '/photographer/', label: 'Кабинет', icon: '4' },
-  { href: '/new/', label: 'Новый вечер', icon: '5' },
+  { href: '/new/', label: 'Новое мероприятие', icon: '5' },
   { href: '/disk/', label: 'Облако', icon: '6' },
+  { href: '/account/', label: 'Мои данные', icon: '7' },
+  { href: '/profile/', label: 'Портфолио', icon: '8' },
 ];
 
 const total = mapEvents.reduce((s, e) => s + e.frames, 0);
@@ -40,10 +42,10 @@ export default function Shell({
         <aside className="side">
           <div className="brand">
             <span className="dot" />
-            вечер
+            мероприятие
           </div>
           <h1 className="promise">
-            Все кадры вечера
+            Все кадры мероприятия
             <br />в одной ссылке.
           </h1>
           <div className="proof">
@@ -87,7 +89,7 @@ export default function Shell({
               </Link>
             ))}
             <div className="sub">
-              {frames(total)} с {mapEvents.length} вечеров. Демо на мок-данных, фото — Unsplash, CC0.
+              {frames(total)} с {mapEvents.length} мероприятий. Демо на мок-данных, фото — Unsplash, CC0.
             </div>
           </div>
         </div>

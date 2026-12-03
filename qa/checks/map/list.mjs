@@ -1,4 +1,4 @@
-// Кнопка списка, сам список поверх карты и переход в вечер.
+// Кнопка списка, сам список поверх карты и переход в мероприятие.
 
 import { PX_PER_MIN, freeSpot, pan, stable, state, dragFrom, fillPoint, knobPoint, openDay } from './helpers.mjs';
 
@@ -14,16 +14,23 @@ export default [
       const geo = await h.page.evaluate(() => {
         const b = document.querySelector('.mslist').getBoundingClientRect();
         const z = document.querySelector('.maplibregl-ctrl-top-right').getBoundingClientRect();
+        const g = document.querySelector('.maplibregl-ctrl-top-right .maplibregl-ctrl-group')?.getBoundingClientRect();
         const a = document.querySelector('.macc').getBoundingClientRect();
         return {
           b: { x: b.x, y: b.y, w: b.width, h: b.height },
           z: { x: z.x, y: z.y },
+          zoomRight: g ? g.right : null,
           acc: { x: a.x, right: a.right },
           head: !!document.querySelector('.mhead'),
         };
       });
       h.ok(!geo.head, 'шапка карты с датой и периодом осталась');
       h.ok(geo.b.y + geo.b.h <= geo.z.y, `кнопка не над масштабом: низ ${geo.b.y + geo.b.h}, верх масштаба ${geo.z.y}`);
+      /* зум и круг входа — одна колонка: правые края совпадают, иначе круг висит правее */
+      h.ok(
+        geo.zoomRight !== null && Math.abs(geo.zoomRight - geo.acc.right) <= 1,
+        `зум и круг входа не в одной колонке: ${geo.zoomRight} против ${geo.acc.right}`,
+      );
       /* правый край занял круг аккаунта (30 px): кнопка списка стоит слева от него,
          но всё ещё над масштабом и в верхнем ряду — это и проверяем */
       h.ok(geo.b.x + geo.b.w <= geo.acc.x, `кнопка списка наехала на круг аккаунта: ${geo.b.x + geo.b.w} против ${geo.acc.x}`);
@@ -62,7 +69,7 @@ export default [
     },
   },
   {
-    name: 'список: строка открывает вечер',
+    name: 'список: строка открывает мероприятие',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => !!document.querySelector('.mslist'), 15000, 'кнопка списка');
@@ -71,8 +78,8 @@ export default [
       const first = await h.page.evaluate(() => document.querySelector('.mlist .mrow .tt b')?.textContent ?? '');
       h.ok(!!first, 'в списке нет строк');
       await h.click(h.page, '.mlist .mrow');
-      await h.waitFor(() => !!document.querySelector('.eh1'), 8000, 'страница вечера');
-      h.eq(await h.page.$eval('.eh1', (el) => el.textContent), first, 'открылся не тот вечер');
+      await h.waitFor(() => !!document.querySelector('.eh1'), 8000, 'страница мероприятия');
+      h.eq(await h.page.$eval('.eh1', (el) => el.textContent), first, 'открылся не то мероприятие');
       h.ok(!(await h.page.$('.mlist')), 'список остался открытым после выбора строки');
     },
   },

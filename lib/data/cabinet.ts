@@ -16,7 +16,7 @@ export const cabinet = {
       views: 214,
       downloads: 61,
       note: '',
-      /** заказы гостей за кадры этого вечера; выручка ≤ заказы × цена вечера */
+      /** заказы гостей за кадры этого мероприятия; выручка ≤ заказы × цена мероприятия */
       orders: 12,
       revenue: 1380,
       img: asset('/img/vp2.jpg'),
@@ -52,7 +52,7 @@ export const cabinet = {
   ],
 };
 
-/** Итоги месяца считаются из вечеров, а не пишутся руками: иначе цифры расходятся с экраном вечера. */
+/** Итоги месяца считаются из мероприятий, а не пишутся руками: иначе цифры расходятся с экраном мероприятия. */
 export const cabinetTotals = {
   views: cabinet.events.reduce((s, e) => s + e.views, 0),
   downloads: cabinet.events.reduce((s, e) => s + e.downloads, 0),

@@ -38,7 +38,7 @@ export default [
     },
   },
   {
-    name: 'загрузка: под рамкой свои кадры, дальше весь вечер',
+    name: 'загрузка: под рамкой свои кадры, дальше всё мероприятие',
     run: async (h) => {
       await h.go('/u/?e=7kd2qf9xm');
       await clearGuest(h);
@@ -56,13 +56,13 @@ export default [
         };
       });
       h.eq(before.steps, 0, 'под рамкой остались шаги «как это работает»');
-      h.eq(before.heads.join('|'), 'В вечере уже 168 кадров', 'заголовок галереи');
+      h.eq(before.heads.join('|'), 'В мероприятии уже 168 кадров', 'заголовок галереи');
       h.eq(before.tiles, 12, 'в галерее не двенадцать кадров');
       h.ok(!!before.foot, 'под галереей нет подписи');
       h.ok(before.words < 45, `на экране ${before.words} слов — текст снова разросся`);
       h.ok(before.tail < 80, `под контентом пусто ${before.tail} px`);
 
-      /* залили два файла: они идут первыми, дальше — весь вечер */
+      /* залили два файла: они идут первыми, дальше — всё мероприятие */
       await h.page.locator('input[type=file]').setInputFiles(['public/img/p1.jpg', 'public/img/p3.jpg']);
       await h.waitFor(() => !!document.querySelector('.pickline .go'), 8000, 'кнопка «Загрузить»');
       await h.click(h.page, '.pickline .go');
@@ -85,7 +85,7 @@ export default [
         tiles: document.querySelectorAll('.gal .t').length,
       }));
       h.eq(after.heads[0], 'Вы уже принесли · 2 кадра', 'свои кадры не подписаны');
-      h.ok(/^Весь вечер/.test(after.heads[1] ?? ''), `нет границы с кадрами вечера: ${after.heads.join(' | ')}`);
+      h.ok(/^Всё мероприятие/.test(after.heads[1] ?? ''), `нет границы с кадрами мероприятия: ${after.heads.join(' | ')}`);
       h.ok(after.first.length === 2 && after.first.every(Boolean), 'свои кадры не из хранилища');
       h.eq(after.tiles, 12, 'свои кадры не встали в общую сетку');
       await clearGuest(h);

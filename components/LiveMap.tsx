@@ -26,13 +26,13 @@ type Props = {
   dim?: string[];
   activeId: string | null;
   open: boolean;
-  /** точка, где держали палец: на ней же встанет новый вечер */
+  /** точка, где держали палец: на ней же встанет новое мероприятие */
   blank: Blank | null;
   onPick: (id: string) => void;
   onCollapse: () => void;
   onCluster: (items: MapEvent[]) => void;
   onBlank: (point: Blank) => void;
-  /** уходим в вечер: карта запомнит окно и камеру, чтобы вернуться туда же */
+  /** уходим в мероприятие: карта запомнит окно и камеру, чтобы вернуться туда же */
   onNavigate?: () => void;
 };
 
@@ -78,7 +78,7 @@ export default function LiveMap({
     restorePosterUrl(restoreCam.current),
   );
 
-  /* выбранный вечер читаем из ref: подписи расставляются без пересборки пинов */
+  /* выбранное мероприятие читаем из ref: подписи расставляются без пересборки пинов */
   const activeRef = useRef<string | null>(activeId);
   activeRef.current = activeId;
   pick.current = onPick;
@@ -86,7 +86,7 @@ export default function LiveMap({
   blankFn.current = onBlank;
   collapse.current = onCollapse;
 
-  /* сторона запоминается за группой вечеров: при зуме стопка может развалиться и собраться
+  /* сторона запоминается за группой мероприятий: при зуме стопка может развалиться и собраться
      заново, а подпись не должна от этого перескакивать на другую сторону.
      Живёт в ref: новый Map на каждый рендер стирал бы память. */
   const sides = useRef(makeSides()).current;
@@ -148,7 +148,7 @@ export default function LiveMap({
   const stat = active
     ? active.frames > 0
       ? `${active.frames} фото · ${active.sources} ${plural(active.sources, 'источник', 'источника', 'источников')} · фото готовы`
-      : 'кадров пока нет — вечер впереди'
+      : 'кадров пока нет — мероприятие впереди'
     : '';
   const byline = active
     ? active.by
@@ -158,12 +158,12 @@ export default function LiveMap({
 
   return (
     <>
-      <div ref={box} className="lmap" aria-label="Карта вечеров" />
+      <div ref={box} className="lmap" aria-label="Карта мероприятий" />
       {/* снимок прежней карты: уходит, когда живая карта отрисовала тайлы */}
       {posterUrl && <img className="lmap-poster" src={posterUrl} alt="" />}
       {!loaded && !posterUrl && <span className="lmap-load">карта загружается…</span>}
 
-      {/* кольцо растёт, пока держишь: видно, что жест поймался и где встанет вечер */}
+      {/* кольцо растёт, пока держишь: видно, что жест поймался и где встанет мероприятие */}
       {press && (
         <span
           key={`${press.x}-${press.y}`}
@@ -173,7 +173,7 @@ export default function LiveMap({
       )}
       {ring && <span className="lring" style={{ left: ring.x, top: ring.y }} />}
 
-      {/* карточка целиком — ссылка: второй тап по ней уже открывает вечер,
+      {/* карточка целиком — ссылка: второй тап по ней уже открывает мероприятие,
           кнопки «открыть» и крестика нет (закрывает тап по пустой карте).
           Название одно: пока карточка открыта, оно здесь, а подпись под пином уходит. */}
       {active &&

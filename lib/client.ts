@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-/** Вечер, созданный в демо: живёт в localStorage, чтобы кабинет и карта его увидели. */
+/** Мероприятие, созданный в демо: живёт в localStorage, чтобы кабинет и карта его увидели. */
 export type Created = {
   id: string;
   code: string;
@@ -10,12 +10,12 @@ export type Created = {
   venue: string;
   when: string;
   cover?: string;
-  /** вечер виден на карте города: выбор из формы, по умолчанию только по ссылке */
+  /** мероприятие видно на карте города: выбор из формы, по умолчанию только по ссылке */
   onMap?: boolean;
-  /** точка создания: вечер встаёт на карту ровно туда, где держали палец */
+  /** точка создания: мероприятие встаёт на карту ровно туда, где держали палец */
   lat?: number;
   lng?: number;
-  /** окно вечера «19:00–02:00» — без него пину нечего показывать на ленте */
+  /** окно мероприятия «19:00–02:00» — без него пину нечего показывать на ленте */
   window?: string;
   /** кто загружает: гости / только приглашённые / по заявке / только вы и фотограф */
   access?: string;
@@ -46,7 +46,7 @@ export function saveCreated(ev: Created) {
   }
 }
 
-/** Время гостя на вечере. Появляется, когда гость сам залил кадр: EXIF знает время съёмки.
+/** Время гостя на мероприятии. Появляется, когда гость сам залил кадр: EXIF знает время съёмки.
  *  Без загрузки время брать неоткуда — «вы были в 21:40» иначе выдумка. */
 const WAS = 'ep.wasThere';
 
@@ -71,7 +71,31 @@ export function readUploaded(eventId: string): string | null {
   }
 }
 
-/** Куда вернуться с вечера: метку ставит строка списка на карте, снимает адрес вечера.
+/** Скрытые организатором кадры: в демо живут в браузере, в бою — флаг кадра на сервере.
+ *  Список один на мероприятие: кадр либо в галерее, либо в скрытых, третьего состояния нет. */
+const HIDDEN = 'ep.hidden.';
+
+export function readHidden(eventId: string): number[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(HIDDEN + eventId);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr.filter((n) => typeof n === 'number') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveHidden(eventId: string, ids: number[]) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(HIDDEN + eventId, JSON.stringify(ids));
+  } catch {
+    /* приватный режим — скрытие живёт до перезагрузки */
+  }
+}
+
+/** Куда вернуться с мероприятия: метку ставит строка списка на карте, снимает адрес мероприятия.
  *  Ссылка «?pin=…» сама по себе метку не отменяет — с пина тоже открывают строку списка,
  *  и «‹» должна вернуть туда, откуда пришли. */
 const LIST_BACK = 'ep:map-list';
@@ -138,4 +162,19 @@ export function useCopy(ms = 1600) {
   };
 
   return { done, copy };
+}
+
+/** Скачивание кадров: по файлу на кадр, без сервера. Серия длинная, поэтому 120 мс
+    между файлами — иначе браузер режет очередь и часть кадров теряется. */
+export function saveFrames(list: { id: number; img: string; video?: boolean }[], eventId: string) {
+  list.forEach((p, i) => {
+    setTimeout(() => {
+      const a = document.createElement('a');
+      a.href = p.img;
+      a.download = `vecher-${eventId}-${p.id + 1}.${p.video ? 'mp4' : 'jpg'}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }, i * 120);
+  });
 }

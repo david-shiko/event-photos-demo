@@ -1,4 +1,4 @@
-// Страница вечера: 404, черновик, шапка, моменты, выбор кадров и загрузка.
+// Страница мероприятия: 404, черновик, шапка, моменты, выбор кадров и загрузка.
 
 import { clearGuest } from './helpers.mjs';
 
@@ -21,7 +21,7 @@ export default [
     },
   },
   {
-    name: 'черновик: пустой вечер не рисует сетку',
+    name: 'черновик: пустое мероприятие не рисует сетку',
     run: async (h) => {
       await h.go('/e/ny-tochki/');
       await h.sleep(700);
@@ -48,10 +48,10 @@ export default [
     },
   },
   {
-    name: 'вечер: шапка держит загрузку, внизу ничего не висит',
+    name: 'мероприятие: шапка держит загрузку, внизу ничего не висит',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.eidx a').length > 0, 15000, 'содержание вечера');
+      await h.waitFor(() => document.querySelectorAll('.eidx a').length > 0, 15000, 'содержание мероприятия');
       const s = await h.page.evaluate(() => {
         const up = document.querySelector('.ehead .up');
         const box = up?.getBoundingClientRect();
@@ -78,12 +78,12 @@ export default [
         await new Promise((r) => requestAnimationFrame(r));
         return {
           eend: !!document.querySelector('.eend'),
-          tail: (list.innerText ?? '').includes('этого вечера'),
+          tail: (list.innerText ?? '').includes('этого мероприятия'),
           lastIsSection: !!document.querySelector('.eve-sec:last-of-type'),
         };
       });
       h.ok(!end.eend, 'под последней секцией снова блок с итогом');
-      h.ok(!end.tail, 'в конце списка висит «кадров этого вечера»');
+      h.ok(!end.tail, 'в конце списка висит «кадров этого мероприятия»');
       h.ok(end.lastIsSection, 'последняя секция пропала');
     },
   },
@@ -91,7 +91,7 @@ export default [
     name: 'моменты: сумма равна счётчику, вкладок нет',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.eidx a').length > 0, 15000, 'содержание вечера');
+      await h.waitFor(() => document.querySelectorAll('.eidx a').length > 0, 15000, 'содержание мероприятия');
       const s = await h.page.evaluate(() => {
         const sum = [...document.querySelectorAll('.eidx i')].reduce(
           (a, el) => a + Number((el.textContent.match(/(\d+) кадр/) ?? [])[1] ?? 0),
@@ -108,7 +108,16 @@ export default [
     name: 'выбор кадров: длинное нажатие вместо кнопки',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.esgrid .th').length > 3, 15000, 'кадры вечера');
+      await h.waitFor(() => document.querySelectorAll('.esgrid .th').length > 3, 15000, 'кадры мероприятия');
+      /* Экран мероприятия стал выше на строку авторов: первый ряд кадров уезжает под нижнюю
+         панель выбора. Прокручиваем к кадрам, иначе второй тап попадает в панель. */
+      await h.page.evaluate(() => {
+        const list = document.querySelector('.elist');
+        const grid = document.querySelector('.esgrid');
+        if (!list || !grid) return;
+        list.scrollTop += grid.getBoundingClientRect().top - list.getBoundingClientRect().top - 10;
+      });
+      await h.sleep(300);
       const at = async (i) => {
         const b = await h.boxOf(h.page, '.esgrid .th', i);
         return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
@@ -143,25 +152,25 @@ export default [
     },
   },
   {
-    name: 'загрузка: назад возвращает в свой вечер, кадры гостя видны',
+    name: 'загрузка: назад возвращает в своё мероприятие, кадры гостя видны',
     run: async (h) => {
       await h.go('/e/jazz-sol/');
       await clearGuest(h);
       await h.go('/e/jazz-sol/');
       await h.waitFor(() => !!document.querySelector('.ehead .up'), 15000, 'кнопка «Загрузить»');
-      h.ok(!(await h.page.$('.efoot')), 'внизу вечера остался подвал с «найти себя»');
+      h.ok(!(await h.page.$('.efoot')), 'внизу мероприятия остался подвал с «найти себя»');
 
-      /* загрузка принадлежит вечеру, из которого открыта, а не записанному в код */
+      /* загрузка принадлежит мероприятию, из которого открыта, а не записанному в код */
       await h.click(h.page, '.ehead .up');
       await h.waitFor(() => !!document.querySelector('.drop .pick'), 15000, 'экран загрузки');
       const act = await h.page.$eval('.top .act', (el) => (el.textContent ?? '').trim()).catch(() => '');
-      h.ok(/Джаз/.test(act), `в шапке загрузки не тот вечер: «${act}»`);
+      h.ok(/Джаз/.test(act), `в шапке загрузки не то мероприятие: «${act}»`);
       await h.click(h.page, '.top .rb');
       await h.sleep(800);
       h.eq(
         await h.page.evaluate(() => location.pathname),
         `${h.prefix}/e/jazz-sol/`,
-        'назад из загрузки вернул не в свой вечер',
+        'назад из загрузки вернул не в своё мероприятие',
       );
 
       await h.click(h.page, '.ehead .up');
@@ -178,7 +187,7 @@ export default [
         15000,
         'момент «Ваши кадры»',
       );
-      h.ok(!(await h.page.$('.efoot')), 'после загрузки внизу вечера появился подвал');
+      h.ok(!(await h.page.$('.efoot')), 'после загрузки внизу мероприятия появился подвал');
 
       await h.click(h.page, '.esgrid .th', 0);
       await h.waitFor(() => !!document.querySelector('.lb'), 6000, 'лайтбокс');

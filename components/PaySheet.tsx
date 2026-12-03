@@ -16,15 +16,15 @@ type Props = {
   eventDate: string;
   eventFrames: number;
   moments: number;
-  /* вечер сегодняшний — окно первого часа открыто, кадр вдвое дешевле */
+  /* мероприятие сегодняшний — окно первого часа открыто, кадр вдвое дешевле */
   early: boolean;
-  /* демо: банк отказывает. Включается адресом вечера ?pay=fail */
+  /* демо: банк отказывает. Включается адресом мероприятия ?pay=fail */
   decline?: boolean;
   onClose: () => void;
   onDownload: () => void;
 };
 
-/* Лист оплаты: счёт, ожидание банка, оплачено. Живёт поверх вечера, фотографии
+/* Лист оплаты: счёт, ожидание банка, оплачено. Живёт поверх мероприятия, фотографии
    остаются за спиной. Возврат с платёжной страницы ловится параметром адреса,
    поэтому состояние «оплачено» переживает перезагрузку. */
 export default function PaySheet({
@@ -45,7 +45,7 @@ export default function PaySheet({
 
   const rows: { n: string; q: string; p: number }[] = [];
   if (kind.type === 'evening') {
-    rows.push({ n: 'Весь вечер', q: `${eventFrames} ${plural(eventFrames, 'кадр', 'кадра', 'кадров')}`, p: cap });
+    rows.push({ n: 'Всё мероприятие', q: `${eventFrames} ${plural(eventFrames, 'кадр', 'кадра', 'кадров')}`, p: cap });
   } else if (kind.type === 'moment') {
     rows.push({
       n: `Момент «${kind.name}»`,
@@ -95,7 +95,7 @@ export default function PaySheet({
             ))}
             {gross > cap && (
               <div className="r">
-                <span className="n">Не больше вечера</span>
+                <span className="n">Не больше мероприятия</span>
                 <span className="q"></span>
                 <span className="p">{total - gross} ₽</span>
               </div>

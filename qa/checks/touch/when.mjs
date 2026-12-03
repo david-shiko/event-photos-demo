@@ -1,11 +1,11 @@
-// Форма вечера: дата и время листом «Когда».
+// Форма мероприятия: дата и время листом «Когда».
 
 import { wideSpot, hitPin, card } from './helpers.mjs';
 import { sleep } from '../../browser.mjs';
 
 export default [
   {
-    name: 'форма вечера: дата и время — листом «Когда», как на карте',
+    name: 'форма мероприятия: дата и время — листом «Когда», как на карте',
     run: async (h) => {
       await h.go('/new/');
       await h.waitFor(() => !!document.querySelector('.nv .when'), 15000, 'строка «Когда»');
@@ -52,8 +52,8 @@ export default [
       await h.click(h.page, '.ufoot .cta');
       await h.waitFor(() => !!document.querySelector('.okc'), 10000, 'экран «Готово»');
       const done = await h.page.evaluate(() => document.querySelector('.nv .done')?.innerText ?? '');
-      h.ok(/15 июля/.test(done), `в созданном вечере другой день: ${done}`);
-      h.ok(/19:00–22:00/.test(done), `в созданном вечере другое время: ${done}`);
+      h.ok(/15 июля/.test(done), `в созданном мероприятии другой день: ${done}`);
+      h.ok(/19:00–22:00/.test(done), `в созданном мероприятии другое время: ${done}`);
     },
   },
 ];

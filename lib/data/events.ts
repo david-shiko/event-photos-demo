@@ -21,7 +21,7 @@ const fmt = (minutes: number) => {
   return `${String(h).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 };
 
-/** Вечер режется на двухчасовые куски, последний — до конца. */
+/** Мероприятие режется на двухчасовые куски, последний — до конца. */
 const bucketsOf = (from: number, to: number) => {
   const out: { from: number; to: number }[] = [];
   for (let b = from; b < to; b += 120) out.push({ from: b, to: Math.min(b + 120, to) });
@@ -42,7 +42,7 @@ const splitByTime = (n: number, from: number, to: number) => {
   });
 };
 
-/** Как гуляет вечер: тише в начале, пик к полуночи, всплеск на тосте в час. */
+/** Как гуляет мероприятие: тише в начале, пик к полуночи, всплеск на тосте в час. */
 const weight = (minute: number) => {
   const h = Math.floor(minute / 60);
   if (h < 20) return 0.55;
@@ -74,6 +74,11 @@ const spread = (n: number, from: number, to: number) => {
 
 type Bucket = { from: number; to: number; count: number };
 
+/* Кто снимал это мероприятие: фотограф и гость, который подписал кадры при загрузке.
+   Остальные гостевые кадры подписи не имеют — в фильтре они идут как «Гости». */
+export const PRO = 'Анна Смирнова';
+const SIGNED_GUEST = 'Игорь Петров';
+
 export const makePhotos = (buckets: Bucket[], from: number): Photo[] => {
   const out: Photo[] = [];
   buckets.forEach((b, bi) => {
@@ -87,6 +92,9 @@ export const makePhotos = (buckets: Bucket[], from: number): Photo[] => {
         time: fmt(minute),
         hour: Math.floor(minute / 60),
         source: isGuest ? 'guest' : 'photo',
+        /* фотограф подписан всегда: его имя и есть название мероприятия в профиле.
+           гость подписан, только если поставил галочку «Показать моё авторство» */
+        author: isGuest ? (i % 7 === 2 ? SIGNED_GUEST : undefined) : PRO,
         likes: (i * 37) % 47,
         pos: `${20 + ((i * 13) % 60)}% ${25 + ((i * 17) % 50)}%`,
         period: `p${Math.floor((minute - from) / 120)}`,
@@ -94,6 +102,19 @@ export const makePhotos = (buckets: Bucket[], from: number): Photo[] => {
     }
   });
   return out;
+};
+
+/** Авторы кадров по числу кадров: имя фотографа первым, дальше по убыванию.
+    Кадры без подписи в список не входят — они считаются гостями. */
+export const authorsOf = (photos: Photo[]) => {
+  const by = new Map<string, number>();
+  photos.forEach((p) => {
+    if (!p.author) return;
+    by.set(p.author, (by.get(p.author) ?? 0) + 1);
+  });
+  return [...by.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => (a.name === PRO ? -1 : b.name === PRO ? 1 : b.count - a.count));
 };
 
 /* куски по два часа: чипс и лента считаются из одного и того же поля period.
@@ -114,7 +135,7 @@ export const periodsOf = (
   return out;
 };
 
-/** Названные моменты: только там, где фотограф их разметил. Остальным вечерам — три равные части. */
+/** Названные моменты: только там, где фотограф их разметил. Остальным мероприятиям — три равные части. */
 const MOMENT_SETS: Record<string, { label: string; from: string; to: string }[]> = {
   '7kd2qf9xm': [
     { label: 'Сборы', from: '19:00', to: '19:40' },
@@ -137,7 +158,7 @@ const thirdParts = (from: number, to: number) => {
   }));
 };
 
-/** Кадры вечера, разложенные по моментам. Всё, что не попало, — «Остальное». */
+/** Кадры мероприятия, разложенные по моментам. Всё, что не попало, — «Остальное». */
 export function momentsOf(id: string, photos: Photo[], from: number, to: number): Moment[] {
   const defs = MOMENT_SETS[id] ?? thirdParts(from, to);
   const used = new Set<number>();
@@ -161,7 +182,7 @@ export function momentsOf(id: string, photos: Photo[], from: number, to: number)
   return out;
 }
 
-/** Данные вечера по id: счётчики, куски вечера и кадры под них. Черновик кадров не выдумывает. */
+/** Данные мероприятия по id: счётчики, куски мероприятия и кадры под них. Черновик кадров не выдумывает. */
 export function eventFor(id: string): Ev {
   const m = mapEvents.find((e) => e.id === id) ?? mapEvents[0];
   const n = m.frames;
@@ -185,7 +206,7 @@ export function eventFor(id: string): Ev {
   };
 }
 
-/** Моменты вечера: подпись к самому запомнившемуся часу. */
+/** Моменты мероприятия: подпись к самому запомнившемуся часу. */
 export const moments: Record<string, { time: string; text: string }> = {
   '7kd2qf9xm': { time: '01:00', text: 'тот самый тост' },
   'jazz-sol': { time: '22:00', text: 'соло на саксофоне' },

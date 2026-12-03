@@ -15,7 +15,7 @@ export default [
     },
   },
   {
-    name: 'пин: клик открывает вечер',
+    name: 'пин: клик открывает мероприятие',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => document.querySelectorAll('.lpin').length > 0, 45000, 'пины на карте');
@@ -36,11 +36,11 @@ export default [
       await h.page.mouse.click(pin.x, pin.y);
       await h.sleep(700);
       const s = await state(h.page);
-      h.eq(s.card, pin.name, 'вечер, открытый кликом по пину');
+      h.eq(s.card, pin.name, 'мероприятие, открытый кликом по пину');
     },
   },
   {
-    name: 'список: у каждого вечера аватар',
+    name: 'список: у каждого мероприятия аватар',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => !!document.querySelector('.mslist'), 15000, 'кнопка списка');
@@ -58,7 +58,7 @@ export default [
         };
       });
       h.ok(s.rows > 0, 'в списке нет строк');
-      h.eq(s.pics, s.rows, 'не у всех строк есть аватар вечера');
+      h.eq(s.pics, s.rows, 'не у всех строк есть аватар мероприятия');
       /* сорок один был мелким: +25% к нему — пятьдесят один */
       h.near(s.w, 51, 1, 'ширина аватара в списке');
       h.near(s.h, 51, 1, 'высота аватара в списке');

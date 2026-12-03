@@ -46,8 +46,8 @@ export default function Page() {
   const downloadCsv = () => {
     const rows = [
       ['показатель', 'значение'],
-      ['открыли вечер', String(cabinetTotals.views)],
-      ['кадров в вечерах', String(cabinetTotals.frames)],
+      ['открыли мероприятие', String(cabinetTotals.views)],
+      ['кадров в мероприятиях', String(cabinetTotals.frames)],
       ['скачали файлов', String(cabinetTotals.downloads)],
       ['кадров принесли гости', String(cabinetTotals.guests)],
       ['месяц', active.id],
@@ -76,11 +76,11 @@ export default function Page() {
     <Shell
       active="Кабинет"
       title="Кабинет"
-      caption={`После вечера остаются не десять чатов, а одна цифра: ${cabinetTotals.downloads} кадров забрали, ${cabinetTotals.guests} принесли гости.`}
+      caption={`После мероприятия остаются не десять чатов, а одна цифра: ${cabinetTotals.downloads} кадров забрали, ${cabinetTotals.guests} принесли гости.`}
       note={
         <>
           <b>Главная боль.</b> Фотограф собирает гостевые кадры руками — часы переписки на каждый
-          вечер. Здесь гости приносят сами, и это видно в отчёте. Такого нет у ссылки на облако.
+          мероприятие. Здесь гости приносят сами, и это видно в отчёте. Такого нет у ссылки на облако.
         </>
       }
     >
@@ -96,7 +96,7 @@ export default function Page() {
         <div className="hi">
           <div className="n">{cabinet.name.split(' ')[0]}, привет</div>
           <div className="m">
-            {cabinet.month} · {cabinet.events.filter((e) => e.frames > 0).length} вечера ·{' '}
+            {cabinet.month} · {cabinet.events.filter((e) => e.frames > 0).length} мероприятия ·{' '}
             {cabinet.events.filter((e) => e.frames === 0).length} черновик
           </div>
         </div>
@@ -177,7 +177,7 @@ export default function Page() {
           </div>
         </div>
 
-        {/* очередь проверки стоит выше вечеров: это единственное, что ждёт действия */}
+        {/* очередь проверки стоит выше мероприятий: это единственное, что ждёт действия */}
         {pending.length > 0 && (
           <Link className="rev" href="/photographer/review/">
             <span className="i">{pending.length}</span>
@@ -193,7 +193,7 @@ export default function Page() {
           </Link>
         )}
 
-        <div className="sec">Вечера</div>
+        <div className="sec">Мероприятия</div>
 
         {created.map((e) => (
           <Link className="ev" key={e.id} href={`/e/demo/?id=${e.id}`}>
@@ -259,17 +259,17 @@ export default function Page() {
               </>
             ) : (
               <div className="r3">
-                <span>вечер не опубликован — заказов нет</span>
+                <span>мероприятие не опубликовано — заказов нет</span>
               </div>
             )}
           </Link>
         ))}
 
-        {/* вечер создаётся одной кнопкой: ни цены, ни гигабайт, ни сроков */}
+        {/* мероприятие создаётся одной кнопкой: ни цены, ни гигабайт, ни сроков */}
         <div className="pay">
           <div className="b">
             <Link className="p" href="/new/">
-              Создать вечер
+              Создать мероприятие
             </Link>
             <button className="s" onClick={() => setReport(true)}>
               Отчёт
@@ -287,11 +287,11 @@ export default function Page() {
             <div className="rep">
               <div>
                 <b>{cabinetTotals.views}</b>
-                <span>открыли вечер</span>
+                <span>открыли мероприятие</span>
               </div>
               <div>
                 <b>{cabinetTotals.frames}</b>
-                <span>кадров в вечерах</span>
+                <span>кадров в мероприятиях</span>
               </div>
               <div>
                 <b>{cabinetTotals.downloads}</b>

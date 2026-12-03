@@ -1,7 +1,7 @@
 /* Настоящие файлы гостя: лежат в IndexedDB, а не в памяти вкладки.
-   Так кадр переживает перезагрузку и правда появляется в вечере.
+   Так кадр переживает перезагрузку и правда появляется в мероприятии.
    Обёртку над IndexedDB держит idb-keyval (Apache-2.0): транзакции, курсоры и версии
-   базы — его работа, у нас только запись и выборка по вечеру. */
+   базы — его работа, у нас только запись и выборка по мероприятию. */
 
 import { createStore, del, entries, set } from 'idb-keyval';
 
@@ -14,13 +14,15 @@ export type StoredUpload = {
   addedAt: number;
   /** время самого файла: по нему кадры идут в галерее, а не по порядку заливки */
   takenAt?: number;
+  /** подпись автора: имя есть только у кадра, залитого с галочкой «Показать моё авторство» */
+  author?: string;
   blob: Blob;
 };
 
 /* имя базы и стора не меняем: загруженное до перевода остаётся на месте */
 const store = createStore('ep-uploads', 'files');
 
-export async function saveUpload(eventId: string, file: File): Promise<string> {
+export async function saveUpload(eventId: string, file: File, author?: string): Promise<string> {
   const id = `${eventId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   await set(
     id,
@@ -32,6 +34,7 @@ export async function saveUpload(eventId: string, file: File): Promise<string> {
       size: file.size,
       addedAt: Date.now(),
       takenAt: file.lastModified || undefined,
+      author,
       blob: file,
     } satisfies StoredUpload,
     store,

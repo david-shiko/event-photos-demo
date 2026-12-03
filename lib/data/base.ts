@@ -7,7 +7,7 @@ export const plural = (n: number, one: string, few: string, many: string) =>
   RU.select(n) === 'one' ? one : RU.select(n) === 'few' ? few : many;
 
 export const frames = (n: number) => `${n} ${plural(n, 'кадр', 'кадра', 'кадров')}`;
-export const evenings = (n: number) => `${n} ${plural(n, 'вечер', 'вечера', 'вечеров')}`;
+export const evenings = (n: number) => `${n} ${plural(n, 'мероприятие', 'мероприятия', 'мероприятий')}`;
 export const sources = (n: number) => `${n} ${plural(n, 'источник', 'источника', 'источников')}`;
 
 export type Period = { id: string; label: string; count: number; from: number; to: number };
@@ -17,6 +17,9 @@ export type Photo = {
   time: string;
   hour: number;
   source: 'photo' | 'guest';
+  /** подпись автора: имя есть только у кадра, который подписали при загрузке.
+      Кадр без подписи попадает в «Гости» — это не «аноним», а «не назвался». */
+  author?: string;
   likes: number;
   pos: string;
   period: string;
@@ -61,9 +64,9 @@ export type MapEvent = {
   by?: string;
   /** есть страница, но на карте и в ленте его нет */
   hidden?: boolean;
-  /** свой адрес страницы: у созданного в демо вечера он /e/demo/?id=… */
+  /** свой адрес страницы: у созданного в демо мероприятия он /e/demo/?id=… */
   href?: string;
-  /** обложка вечера, если она не равна картинке пина */
+  /** обложка мероприятия, если она не равна картинке пина */
   cover?: string;
 };
 
@@ -77,7 +80,7 @@ export type Ev = {
   sources: number;
   cover: string;
   city: string;
-  /** время гостя на вечере: только если он сам залил кадр (EXIF). Иначе undefined —
+  /** время гостя на мероприятии: только если он сам залил кадр (EXIF). Иначе undefined —
       «вы были в 21:40» из воздуха было бы выдумкой. */
   wasThere?: string;
   photos: Photo[];
@@ -91,7 +94,7 @@ export const guestsOf = (n: number) => n - Math.round((n * 4) / 7);
 
 export const people = (n: number) => `${n} ${plural(n, 'человек', 'человека', 'человек')}`;
 
-/** Момент вечера: что происходило. Время вторично — считается из кадров, а не задаётся чипсом. */
+/** Момент мероприятия: что происходило. Время вторично — считается из кадров, а не задаётся чипсом. */
 export type Moment = {
   id: string;
   label: string;

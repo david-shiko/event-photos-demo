@@ -1,4 +1,4 @@
-/* ---------- обложка вечера ---------- */
+/* ---------- обложка мероприятия ---------- */
 .cover { position: relative; height: 250px; flex: none; overflow: hidden; background: #2a2622; }
 .cover .img2 { position: absolute; inset: 0; background-position: center 30%; background-size: cover; }
 .cover .grad {
@@ -10,7 +10,7 @@
 .cover .l { font-size: 11.5px; opacity: 0.9; margin-top: 5px; }
 .cover .c { font-size: 11px; opacity: 0.85; margin-top: 4px; display: flex; align-items: center; gap: 6px; }
 .dot-ok { width: 6px; height: 6px; border-radius: 50%; background: #5fd39a; display: inline-block; }
-/* ---------- шапка вечера ---------- */
+/* ---------- шапка мероприятия ---------- */
 /* Одна строка на всё: назад, название (когда прокручено), «Загрузить», QR.
    Загрузка — главное, что делает гость, поэтому она вверху и всегда на виду. */
 .ehead {
@@ -34,7 +34,7 @@
   font-size: 10.5px; font-weight: 650; letter-spacing: 0.02em;
 }
 
-/* ---------- вечер: шапка текстом и список моментов ---------- */
+/* ---------- мероприятие: шапка текстом и список моментов ---------- */
 .elist { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px; background: var(--panel); }
 .elist::-webkit-scrollbar { width: 0; }
 .eover { margin-top: 4px; font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase; color: #8d8a83; font-weight: 700; }
@@ -51,7 +51,48 @@
   color: inherit; text-decoration: underline; text-decoration-thickness: 1px;
   text-decoration-color: #cfc9bd; text-underline-offset: 2px;
 }
-/* ---------- содержание вечера ---------- */
+/* ---------- кто снимал ---------- */
+/* Строка авторов над моментами: все кадры · автор мероприятия со списком · гости без подписи.
+   Фильтр режет кадры, а не уводит на другой экран — поэтому это чипсы, а не вкладки. */
+.ewho { position: relative; display: flex; gap: 7px; margin-top: 12px; }
+.ewho .c {
+  display: inline-flex; align-items: center; border: 1px solid var(--line); background: var(--panel);
+  border-radius: 99px; padding: 8px 12px; font-size: 11.5px; font-weight: 600; color: #3f3d38;
+  white-space: nowrap; cursor: pointer;
+}
+.ewho .c.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.ewho .c .ar { font-style: normal; font-size: 7px; margin-left: 6px; position: relative; top: -1px; }
+.wpop {
+  position: absolute; top: 42px; left: 0; right: 0; z-index: 40;
+  background: var(--panel); border-radius: 14px; box-shadow: 0 14px 34px rgba(20, 18, 14, 0.2);
+  overflow: hidden;
+}
+.wpop .cap {
+  font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: #8d8a83;
+  font-weight: 700; padding: 12px 14px 9px;
+}
+.wpop button {
+  display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left;
+  padding: 12px 14px; border: 0; border-top: 1px solid var(--line); background: none;
+  font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer;
+}
+.wpop button .ck { flex: none; width: 10px; font-style: normal; font-size: 11px; color: #23684b; }
+.wpop button .n {
+  margin-left: auto; font-size: 12px; font-weight: 500; color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+/* ---------- скрытые кадры ---------- */
+/* Строка организатора: то, что он убрал из галереи, живёт отдельным списком.
+   Гостю её не показываем — для него скрытого просто нет. */
+.ehid {
+  display: flex; align-items: center; gap: 8px; margin-top: 14px; padding: 12px 0;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  font-size: 13.5px; font-weight: 650; color: var(--ink); text-decoration: none;
+}
+.ehid i { font-style: normal; font-size: 11px; font-weight: 600; color: var(--mut); }
+.ehid b { margin-left: auto; font-weight: 400; color: #c9c4b9; font-size: 15px; }
+
+/* ---------- содержание мероприятия ---------- */
 /* Строки — якоря к секциям ниже: переход прокручивает экран, а не открывает новый. */
 .eidx { margin-top: 16px; }
 .eidx .cap {
@@ -79,7 +120,7 @@
 }
 .eidx .ch { flex: none; color: #c9c4b9; font-size: 15px; line-height: 1; }
 
-/* ---------- секция вечера ---------- */
+/* ---------- секция мероприятия ---------- */
 /* Заголовок липнет к верху списка: после перехода название секции на виду,
    а кадры идут сразу под ним. «↑» — возврат к содержанию. */
 .eve-sec { padding-bottom: 14px; }
@@ -100,7 +141,7 @@
 .esh.on .toidx { display: inline-flex; }
 .esgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin: 0 -4px 2px; }
 
-/* ---------- конец вечера ---------- */
+/* ---------- конец мероприятия ---------- */
 .th {
   position: relative; padding-top: 133.33%; border-radius: 4px; overflow: hidden;
   background: #eae5da; border: 0; cursor: pointer; padding-left: 0; padding-right: 0;
@@ -114,9 +155,16 @@
   border-radius: 50%; background: rgba(20, 18, 15, 0.62);
   color: #fff; font-size: 11px; line-height: 1; padding-left: 2px; pointer-events: none;
 }
-.th .g {
-  position: absolute; left: 4px; bottom: 4px; background: rgba(20, 18, 15, 0.62); color: #fff;
-  font-size: 8.5px; font-weight: 600; padding: 1px 4px; border-radius: 3px; letter-spacing: 0.02em;
+/* подпись автора по центру кадра: плашка 32 % держит белое имя и на белом платье,
+   и на тёмном зале, не перетягивая внимание с самого кадра */
+.th .au {
+  position: absolute; left: 0; right: 0; bottom: 5px; z-index: 2;
+  display: flex; justify-content: center; padding: 0 5px; pointer-events: none;
+}
+.th .au span {
+  font-size: 8px; font-weight: 400; line-height: 1.15; color: #fff;
+  padding: 2px 5px; border-radius: 4px; background: rgba(18, 16, 13, 0.32);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .th .sel {
   position: absolute; left: 4px; top: 4px; width: 16px; height: 16px; border-radius: 50%;
@@ -168,8 +216,15 @@
   position: absolute; left: 0; right: 0; bottom: 0; padding: 16px; color: #fff;
   background: linear-gradient(to top, rgba(10, 9, 8, 0.9), rgba(10, 9, 8, 0));
 }
-.lb .meta .t { font-size: 13px; font-weight: 650; }
-.lb .meta .s { font-size: 11px; opacity: 0.72; margin-top: 3px; }
+/* в большом формате подпись стоит под кадром по центру: короткое имя — одной строкой
+   с временем и номером кадра, длинное — имя строкой, остальное строкой ниже */
+.lb .meta { text-align: center; }
+.lb .meta .row {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline;
+  column-gap: 9px; row-gap: 1px;
+}
+.lb .meta .t { font-size: 14px; font-weight: 600; }
+.lb .meta .s { font-size: 11px; opacity: 0.72; }
 .lb .acts { display: flex; gap: 8px; margin-top: 13px; }
 .lb .acts button {
   flex: 1; height: 40px; border-radius: 11px; border: 0; font-size: 12px; font-weight: 650;
@@ -227,3 +282,142 @@
 .sheet .rep b { display: block; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
 .sheet .rep span { font-size: 10.5px; color: var(--mut); }
 .sheet .reph { font-size: 11px; color: var(--mut); line-height: 1.5; margin-top: 12px; }
+
+/* ---------- ссылка и QR ---------- */
+/* тихая ссылка: режим едет в адресе (?h=1, ?p=1), поэтому скопированная
+   ссылка остаётся тихой у получателя, а не только у того, кто её открыл */
+.qsheet { max-height: 94vh; overflow-y: auto; }
+.qrcard {
+  width: 100%; margin-top: 10px; padding: 10px 10px 9px;
+  border-radius: 14px; background: #f4f1e9;
+}
+.qrhead {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline;
+  gap: 7px; padding: 0 2px 8px;
+}
+.qrhead .qrt { font-size: 12.5px; font-weight: 650; }
+.qrhead .qrl {
+  border: 0; background: none; padding: 0; font: inherit;
+  font-size: 10.5px; font-weight: 600; color: #3f3d38; cursor: pointer;
+}
+.qrbox {
+  display: flex; justify-content: center;
+  background: var(--panel); border-radius: 10px; padding: 6px;
+}
+.qrmeta {
+  margin-top: 9px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  font-size: 10.5px; color: var(--mut); text-align: center;
+}
+.qrmeta b { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--mut); }
+.qrsw { display: flex; gap: 8px; width: 100%; margin-top: 11px; }
+.qsw {
+  flex: 1; height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 11px;
+  background: var(--panel); font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer;
+}
+.qsw i {
+  flex: none; width: 34px; height: 20px; border-radius: 10px; background: #ded9cd; position: relative;
+}
+.qsw i::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+.qsw.on i { background: var(--acc); }
+.qsw.on i::after { left: 16px; }
+
+/* ---------- вкладки листа: общая ссылка и именные ---------- */
+.tabs { display: flex; gap: 6px; width: 100%; margin: 2px 0 12px; }
+.tabs button {
+  flex: 1; height: 34px; border-radius: 99px; border: 1px solid var(--line);
+  background: var(--panel); font: inherit; font-size: 12px; font-weight: 600;
+  color: #3f3d38; cursor: pointer;
+}
+.tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+/* карточка ссылки: код 232, по краям вертикальные строки, под кодом дата */
+.qrcard .qrw { width: 248px; margin: 8px auto 0; }
+.qrcard .qrw img { width: 232px; height: 232px; }
+.qrrow { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; }
+.qrrow .qrw { margin: 0; }
+.vside { position: relative; width: 18px; height: 232px; flex: none; }
+.vside span {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-90deg);
+  white-space: nowrap; font-size: 10.5px; color: var(--mut);
+}
+
+/* тумблер «Именное приглашение»: одна строка, при включении в ней поле имени */
+.invtog { width: 100%; margin-top: 11px; }
+.invtog .qsw { width: 100%; }
+.invtog .qsw input {
+  flex: 1; min-width: 0; border: 0; background: none; padding: 0; font: inherit;
+  font-size: 12.5px; color: var(--ink); outline: none;
+}
+.invtog .qsw input::placeholder { color: #a8a294; font-weight: 500; }
+.invtog .sw { flex: none; border: 0; background: none; padding: 0; display: flex; cursor: pointer; }
+
+/* список именных: строка открывает карточку, крестик убирает приглашение */
+.invlist { width: 100%; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.invrow {
+  display: flex; align-items: center; gap: 10px; padding: 11px 12px;
+  border-bottom: 1px solid var(--line); cursor: pointer;
+}
+.invrow:last-child { border-bottom: 0; }
+.invav {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--soft);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: #4a4742; font-style: normal;
+}
+.invmain { min-width: 0; }
+.invmain b { display: block; font-size: 13px; font-weight: 650; }
+.invmain i { display: block; font-style: normal; font-size: 10.5px; color: var(--mut); margin-top: 1px; }
+.invx {
+  flex: none; width: 28px; height: 28px; border-radius: 50%; border: 0; background: #f7e7e3;
+  color: #c0392b; font-size: 15px; line-height: 1; margin-left: auto; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.invempty { width: 100%; padding: 26px 0 30px; text-align: center; font-size: 12.5px; color: var(--mut); }
+
+/* карточка одного приглашения: имя, адрес, код, площадка и дата */
+.invcard {
+  width: 100%; padding: 12px 12px 10px; border-radius: 14px; background: #f4f1e9;
+  display: flex; flex-direction: column; align-items: center;
+}
+.invhead { display: flex; align-items: center; gap: 8px; width: 100%; }
+.invhead .rb { width: 26px; height: 26px; font-size: 13px; }
+.invhead b { font-size: 12.5px; font-weight: 650; }
+.invaddr {
+  margin-top: 6px; padding: 0 2px; font-size: 10.5px; color: var(--mut);
+  word-break: break-all; text-align: center;
+}
+.invqr { margin: 10px auto 0; padding: 8px; background: #fff; border-radius: 14px; border: 1px solid var(--line); }
+.invqr img { display: block; }
+.invmeta { margin-top: 9px; font-size: 10.5px; color: var(--mut); text-align: center; line-height: 1.55; }
+
+/* подтверждение отзыва: затемнение на весь экран, окно по центру */
+.modal {
+  position: absolute; inset: 0; z-index: 120; display: flex; align-items: center;
+  justify-content: center; padding: 0 34px;
+}
+.modal .scrim { z-index: 0; }
+.modal .box {
+  position: relative; z-index: 1; width: 100%; background: var(--panel); border-radius: 16px;
+  padding: 18px 16px 12px; box-shadow: 0 18px 50px rgba(14, 12, 10, 0.35);
+}
+.modal b { display: block; font-size: 14px; font-weight: 650; text-align: center; }
+.modal p { margin: 7px 0 0; font-size: 12px; color: var(--mut); text-align: center; }
+.modal .acts { display: flex; gap: 8px; margin-top: 16px; }
+.modal .acts button {
+  flex: 1; height: 42px; border-radius: 11px; border: 0; font: inherit;
+  font-size: 12.5px; font-weight: 650; cursor: pointer;
+}
+.modal .acts .no { background: var(--soft); color: #26282c; }
+.modal .acts .yes { background: #c0392b; color: #fff; }
+
+/* имя автора в большом формате — ссылка в профиль */
+.lb .meta a.t {
+  color: #fff; text-decoration: underline; text-decoration-thickness: 1px;
+  text-decoration-color: rgba(255, 255, 255, 0.5); text-underline-offset: 2px;
+}
+
+/* ожидание разбора личной ссылки: пусто, но не белым листом */
+.iload { min-height: 100vh; background: var(--bg); }

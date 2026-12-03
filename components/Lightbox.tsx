@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import type { Photo } from '@/lib/data';
+import Link from 'next/link';
+import { PRO, type Photo } from '@/lib/data';
 
 export default function Lightbox({
   photos,
@@ -53,12 +54,20 @@ export default function Lightbox({
       )}
 
       <div className="meta">
-        <div className="t">
-          {photo.time} · {photo.source === 'guest' ? 'гость' : 'фотограф'}
-        </div>
-        <div className="s">
-          {i + 1} из {photos.length} · {photo.likes + (isLiked ? 1 : 0)} ♥ ·{' '}
-          {photo.video ? 'видео' : '2400 × 3600'}
+        {/* короткое имя — имя, время и номер кадра в одну строку; длинное — имя строкой,
+            время и номер строкой ниже, обе по центру */}
+        <div className="row">
+          {/* имя автора ведёт в его профиль: с кадра люди ищут, кто снимал */}
+          {photo.author === PRO ? (
+            <Link className="t" href="/p/smirnova/">
+              {photo.author}
+            </Link>
+          ) : (
+            <span className="t">{photo.author ?? 'Гость'}</span>
+          )}
+          <span className="s">
+            {photo.time} · {i + 1} из {photos.length} · {photo.video ? 'видео' : '2400 × 3600'}
+          </span>
         </div>
         <div className="acts">
           <button

@@ -1,4 +1,4 @@
-// Проверки облака: три диска, лимит и расход у каждого свои, подключение, выбор диска в вечере.
+// Проверки облака: три диска, лимит и расход у каждого свои, подключение, выбор диска в мероприятии.
 const reset = async (h) => {
   await h.page.evaluate(() => localStorage.removeItem('ep.disks'));
   await h.page.reload({ waitUntil: 'domcontentloaded' });
@@ -55,7 +55,7 @@ export default [
       h.ok(s.centre.every((x) => Math.abs(x) <= 1), `число лимита не по центру: ${s.centre.join(', ')}`);
       h.eq(s.off, 3, 'кнопка отключения не встала иконкой в строку состояния');
       h.ok(/сохраняем на вашем диске/i.test(s.lead), `верхняя строка: ${s.lead}`);
-      h.eq(s.erow, 0, 'блок «по вечерам» вернулся');
+      h.eq(s.erow, 0, 'блок «по мероприятиям» вернулся');
 
       /* лимит двигается у того диска, у которого нажали */
       await h.click(h.page, '[aria-label="Больше лимита Google Drive"]');
@@ -63,7 +63,7 @@ export default [
       const up = await h.page.evaluate(() =>
         [...document.querySelectorAll('.dk .plim .dwin')].map((el) => el.textContent?.trim() ?? ''),
       );
-      h.eq(up.join(' · '), '100 ГБ · 150 ГБ · 100 ГБ', 'плюс задел чужой лимит');
+      h.eq(up.join(' · '), '100 ГБ · 110 ГБ · 100 ГБ', 'плюс задел чужой лимит');
 
       /* лимит запоминается: после перезагрузки он тот же */
       await h.page.reload({ waitUntil: 'domcontentloaded' });
@@ -71,7 +71,7 @@ export default [
       const kept = await h.page.evaluate(() =>
         [...document.querySelectorAll('.dk .plim .dwin')].map((el) => el.textContent?.trim() ?? ''),
       );
-      h.eq(kept.join(' · '), '100 ГБ · 150 ГБ · 100 ГБ', 'лимит не пережил перезагрузку');
+      h.eq(kept.join(' · '), '100 ГБ · 110 ГБ · 100 ГБ', 'лимит не пережил перезагрузку');
     },
   },
   {
@@ -140,7 +140,7 @@ export default [
         `нет пункта «никогда не удаляем»: ${inline.perms.join(' | ')}`,
       );
       h.ok(
-        !inline.perms.some((p) => /Удаляем их|когда вечер удаляется/.test(p)),
+        !inline.perms.some((p) => /Удаляем их|когда мероприятие удаляется/.test(p)),
         `пункт про удаление остался: ${inline.perms.join(' | ')}`,
       );
       h.ok(inline.expanded > inline.connected, 'раскрытая карточка не выросла');
@@ -160,7 +160,7 @@ export default [
     },
   },
   {
-    name: 'вечер: слева лимит диска, справа сам диск, подключение из листа',
+    name: 'мероприятие: слева лимит диска, справа сам диск, подключение из листа',
     run: async (h) => {
       await h.go('/new/');
       await h.page.evaluate(() => localStorage.removeItem('ep.disks'));
@@ -183,9 +183,9 @@ export default [
           keepLeft: Math.round(keep?.querySelector('.keep')?.getBoundingClientRect().left ?? 0),
         };
       });
-      h.eq(s.limit, '100 ГБ', 'лимит по умолчанию в вечере');
-      h.eq(s.disk, 'Яндекс.Диск', 'диск по умолчанию в вечере');
-      h.ok(Math.abs(s.centred) <= 1, `число лимита в вечере не по центру: ${s.centred}`);
+      h.eq(s.limit, '100 ГБ', 'лимит по умолчанию в мероприятии');
+      h.eq(s.disk, 'Яндекс.Диск', 'диск по умолчанию в мероприятии');
+      h.ok(Math.abs(s.centred) <= 1, `число лимита в мероприятии не по центру: ${s.centred}`);
       h.eq(s.cellLeft, s.keepLeft, 'строки срока и диска не совпадают по сетке');
 
       /* плюс меняет лимит выбранного диска и доезжает до экрана облака.
@@ -202,14 +202,14 @@ export default [
         up = await limitNow();
         if (up !== '100 ГБ') break;
       }
-      h.eq(up, '150 ГБ', 'шаг лимита в вечере');
+      h.eq(up, '110 ГБ', 'шаг лимита в мероприятии');
 
       await h.go('/disk/');
       await h.waitFor(() => !!document.querySelector('.dk .prov'), 15000, 'экран «Облако»');
       const cloud = await h.page.evaluate(
         () => document.querySelectorAll('.dk .plim .dwin')[0]?.textContent?.trim() ?? '',
       );
-      h.eq(cloud, '150 ГБ', 'лимит из вечера не доехал до облака');
+      h.eq(cloud, '110 ГБ', 'лимит из мероприятия не доехал до облака');
       await h.page.evaluate(() => localStorage.removeItem('ep.disks'));
 
       /* лист выбора диска: три строки, выбор меняет строку в форме */
@@ -223,7 +223,7 @@ export default [
         on: document.querySelector('.dpick .dpr[aria-checked="true"] b')?.textContent?.trim() ?? '',
         cta: document.querySelector('.sheet .cta')?.textContent?.trim() ?? '',
       }));
-      h.eq(pick.head, 'Диск вечера', 'заголовок листа');
+      h.eq(pick.head, 'Диск мероприятия', 'заголовок листа');
       h.eq(pick.rows, 3, 'дисков в листе');
       h.eq(pick.on, 'Яндекс.Диск', 'лист открылся не на выбранном диске');
       h.eq(pick.cta, 'Готово', 'кнопка листа');
@@ -240,7 +240,7 @@ export default [
       await h.click(h.page, '.ufoot .cta');
       await h.waitFor(() => !!document.querySelector('.okc'), 10000, 'экран «Готово»');
       const done = await h.page.evaluate(() => document.querySelector('.nv .done')?.innerText ?? '');
-      h.ok(/4K — на Google Drive/.test(done), `диск не доехал до «Готово»: ${done}`);
+      h.ok(/оригиналы — на Google Drive/.test(done), `диск не доехал до «Готово»: ${done}`);
     },
   },
 ];

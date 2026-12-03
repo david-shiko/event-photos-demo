@@ -23,7 +23,7 @@ export default function MapView() {
   const [picked, setPicked] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [cluster, setCluster] = useState<MapEvent[] | null>(null);
-  /* точка, где держали палец: вечер встанет ровно сюда, а не в чужой */
+  /* точка, где держали палец: мероприятие встанет ровно сюда, а не в чужое */
   const [blank, setBlank] = useState<Blank | null>(null);
   const { auth, signIn, signOut } = useAuth();
   /* адрес формы, которую человек уже попросил: после входа она откроется сама */
@@ -53,7 +53,7 @@ export default function MapView() {
     }
   }, []);
 
-  /* уходим в вечер: следующий заход на карту восстановит окно и камеру */
+  /* уходим в мероприятие: следующий заход на карту восстановит окно и камеру */
   const markLeave = () => {
     try {
       sessionStorage.setItem(BACK, '1');
@@ -62,9 +62,9 @@ export default function MapView() {
     }
   };
 
-  /* вернулись из вечера, открытого строкой списка: список остаётся открытым —
+  /* вернулись из мероприятия, открытого строкой списка: список остаётся открытым —
      «назад» возвращает на тот экран, откуда пришли, а не на голую карту. Метку
-     снимает адрес вечера, а не «?pin=…» в адресе: с пина тоже открывают список */
+     снимает адрес мероприятия, а не «?pin=…» в адресе: с пина тоже открывают список */
   useEffect(() => {
     if (takeListBack()) setList(true);
   }, []);
@@ -101,7 +101,7 @@ export default function MapView() {
   /* списки для карты держим стабильными: новый массив на каждый рендер заставлял
      карту пересобирать стопки, а маркеры — переставляться */
   const spans = useMemo(() => all.map((e) => ({ e, ...eventSpan(e) })), [all]);
-  /* в окно попадает вечер, который с ним пересекается, а не только начавшийся внутри */
+  /* в окно попадает мероприятие, которое с ним пересекается, а не только начавшийся внутри */
   const listed = useMemo(
     () => spans.filter((s) => s.end >= win[0] && s.start <= win[1]).sort((x, y) => x.start - y.start),
     [spans, win],
@@ -145,7 +145,7 @@ export default function MapView() {
       ? `${DAYS[dayA].label}, ${DAYS[dayA].short}`
       : `${DAYS[dayA].label.split(' ')[0]}–${DAYS[dayB].label}, ${DAYS[dayA].short}–${DAYS[dayB].short}`;
 
-  /* приход по ссылке: ?pin=<id> — карта подъезжает, окно встаёт на вечер, пин раскрыт */
+  /* приход по ссылке: ?pin=<id> — карта подъезжает, окно встаёт на мероприятие, пин раскрыт */
   const pinned = useRef(false);
   useEffect(() => {
     if (pinned.current) return;
@@ -220,7 +220,7 @@ export default function MapView() {
       caption="Город, в котором прямо сейчас что-то происходит. Выберите промежуток на ленте суток — пины зажигаются и гаснут."
       note={
         <>
-          <b>Почему это работает.</b> Карта отвечает на «где и когда» — сайт вечера отвечает на
+          <b>Почему это работает.</b> Карта отвечает на «где и когда» — сайт мероприятия отвечает на
           «что там было». Ни у одного сервиса нет карты, которая живёт по времени.
         </>
       }
@@ -310,7 +310,7 @@ export default function MapView() {
                   ? `Ближайший — «${next.e.title}» в ${clockOf(next.start).time}`
                   : last
                     ? `Последний был «${last.e.title}», закончился в ${clockOf(last.end).time}`
-                    : 'В эти дни вечеров нет.'}
+                    : 'В эти дни мероприятий нет.'}
               </span>
               {(next || last) && (
                 <button onClick={() => setWin(next ? winOf(next.e) : winOf(last.e))}>

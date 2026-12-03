@@ -1,4 +1,4 @@
-/* ---------- вечер без кадров ---------- */
+/* ---------- мероприятие без кадров ---------- */
 .pre { flex: 1; overflow-y: auto; background: var(--panel); padding: 18px 16px 26px; }
 .pre .ph3 { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
 .pre .pd { font-size: 12.5px; color: #5c5a55; line-height: 1.55; margin-top: 7px; }
@@ -25,12 +25,14 @@
 .miss .ma a.p { background: var(--ink); color: #fff; }
 .miss .ma a.ghost2 { background: var(--soft); color: #26282c; }
 .miss .mh { font-size: 11px; color: #8d8a83; line-height: 1.5; margin-top: 14px; }
+/* отозванная ссылка: текст по центру экрана, а не прижат к шапке (макет 06) */
+.miss.mid { display: flex; flex-direction: column; justify-content: center; padding: 0 20px 40px; }
 
 /* ---------- цели не мельче 44 ---------- */
 .lb .nav { width: 44px; height: 44px; }
 .lb .rb { width: 44px; height: 44px; }
 
-/* ---------- «что дальше» на пустом вечере ---------- */
+/* ---------- «что дальше» на пустом мероприятии ---------- */
 /* QR стоит сразу под ссылкой: фотограф печатает его на карточках в день съёмки,
    а не через три недели, когда приедет пул */
 .pre .preq { margin-top: 14px; display: flex; justify-content: center; }
@@ -43,7 +45,7 @@
 .miss .why span { font-size: 10.5px; color: var(--mut); line-height: 1.4; }
 
 /* ---------- лист входа: провайдеры, подпись, поле ---------- */
-/* лист входа: поле и кнопка те же, что в форме вечера */
+/* лист входа: поле и кнопка те же, что в форме мероприятия */
 /* пять провайдеров иконками в ряд: 44 px тап каждый, не столбик */
 .sheet .apick { display: flex; gap: 14px; justify-content: center; margin-top: 16px; }
 .sheet .aplog {

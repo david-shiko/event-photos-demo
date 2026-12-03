@@ -5,7 +5,7 @@ import { sleep } from '../../browser.mjs';
 
 export default [
   {
-    name: 'карта: пинч двумя пальцами не создаёт вечер',
+    name: 'карта: пинч двумя пальцами не создаёт мероприятие',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => document.querySelectorAll('.lpin, .lstack').length > 0, 45000, 'пины');
@@ -20,13 +20,13 @@ export default [
         ring: !!document.querySelector('.lring'),
         url: location.pathname,
       }));
-      h.ok(!s.sheet, 'пинч открыл лист «Новый вечер здесь»');
+      h.ok(!s.sheet, 'пинч открыл лист «Новое мероприятие здесь»');
       h.ok(!s.ring, 'пинч оставил точку создания на карте');
-      h.ok(!/\/new\//.test(s.url), `пинч ушёл в создание вечера: ${s.url}`);
+      h.ok(!/\/new\//.test(s.url), `пинч ушёл в создание мероприятия: ${s.url}`);
     },
   },
   {
-    name: 'карта: удержание на пине и на кнопке зума не создаёт вечер',
+    name: 'карта: удержание на пине и на кнопке зума не создаёт мероприятие',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => document.querySelectorAll('.lpin:not(.lstack)').length > 0, 45000, 'пины');
@@ -38,14 +38,14 @@ export default [
         sheet: !!document.querySelector('.sheet'),
         card: document.querySelector('.pincard .pt')?.textContent ?? '',
       }));
-      h.ok(!afterPin.sheet, 'долгое нажатие на пин открыло лист нового вечера');
+      h.ok(!afterPin.sheet, 'долгое нажатие на пин открыло лист нового мероприятия');
       h.eq(afterPin.card, pin.name, 'удержание на пине не открыло его карточку');
 
       const zoom = await h.boxOf(h.page, '.maplibregl-ctrl-zoom-in');
       h.ok(!!zoom, 'нет кнопки зума');
       await h.hold(zoom.x + zoom.w / 2, zoom.y + zoom.h / 2, 800);
       const afterZoom = await h.page.evaluate(() => !!document.querySelector('.sheet'));
-      h.ok(!afterZoom, 'долгое нажатие на кнопку зума открыло лист нового вечера');
+      h.ok(!afterZoom, 'долгое нажатие на кнопку зума открыло лист нового мероприятия');
     },
   },
   {
@@ -57,7 +57,7 @@ export default [
       const pin = await hitPin(h.page);
       h.ok(!!pin, 'ни по одному пину не попасть курсором');
       await h.page.mouse.click(pin.x, pin.y);
-      await h.waitFor(() => !!document.querySelector('.pincard'), 6000, 'карточка вечера');
+      await h.waitFor(() => !!document.querySelector('.pincard'), 6000, 'карточка мероприятия');
       const spot = await wideSpot(h.page, 40);
       h.ok(!!spot, 'не нашёл пустого места, чтобы закрыть карточку');
       await h.page.mouse.click(spot.x, spot.y);
@@ -74,7 +74,7 @@ export default [
       const pin = await hitPin(h.page);
       h.ok(!!pin, 'ни по одному пину не попасть курсором');
       await h.page.mouse.click(pin.x, pin.y);
-      await h.waitFor(() => !!document.querySelector('.pincard'), 6000, 'карточка вечера');
+      await h.waitFor(() => !!document.querySelector('.pincard'), 6000, 'карточка мероприятия');
       /* карточка встаёт за 140 мс, а карта после выбора ещё подъезжает к пину:
          точку тапа берём только когда прямоугольник перестал ехать */
       const rect = async () => {
@@ -98,12 +98,12 @@ export default [
       h.ok(!!c, 'карточка не открылась');
       h.eq(c.buttons, 0, 'кнопок в карточке (нужен только тап по самой карточке)');
       h.eq(c.tag, 'A', 'сама карточка — не ссылка');
-      h.ok(/\/e\//.test(c.href ?? ''), `карточка ведёт не в вечер: ${c.href}`);
+      h.ok(/\/e\//.test(c.href ?? ''), `карточка ведёт не в мероприятие: ${c.href}`);
       /* второй тап по самой карточке — переход, как по ссылке */
       await h.page.mouse.click(r[0] + Math.round(r[2] / 2), r[1] + Math.round(r[3] / 2));
       await sleep(900);
       const s = await h.page.evaluate(() => ({ url: location.pathname, text: document.body.innerText.slice(0, 400) }));
-      h.ok(/\/e\//.test(s.url), `тап по карточке не открыл вечер: ${s.url}`);
+      h.ok(/\/e\//.test(s.url), `тап по карточке не открыл мероприятие: ${s.url}`);
     },
   },
 ];

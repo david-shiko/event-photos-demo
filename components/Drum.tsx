@@ -22,6 +22,64 @@ export default function Drum({ n, value, label, fmt, onPick }: Props) {
   /* значение пришло от прокрутки: обратно его не докручиваем, иначе колесо
      дёргается под пальцем — на минутах это видно сильнее всего */
   const fromScroll = useRef(false);
+  /* мышь не листает родную прокрутку: тянем колесо сами, как пальцем */
+  const drag = useRef<{ id: number; y: number; top: number } | null>(null);
+  const dragged = useRef(false);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      dragged.current = false;
+      drag.current = { id: e.pointerId, y: e.clientY, top: el.scrollTop };
+    };
+    const move = (e: PointerEvent) => {
+      const d = drag.current;
+      if (!d || d.id !== e.pointerId) return;
+      const dy = e.clientY - d.y;
+      if (!dragged.current && Math.abs(dy) < 4) return;
+      dragged.current = true;
+      el.scrollTop = d.top - dy;
+      if (!el.hasPointerCapture(e.pointerId)) {
+        try {
+          el.setPointerCapture(e.pointerId);
+        } catch {
+          /* синтетический указатель — обойдёмся без захвата */
+        }
+      }
+    };
+    const up = (e: PointerEvent) => {
+      if (drag.current?.id !== e.pointerId) return;
+      drag.current = null;
+      try {
+        el.releasePointerCapture(e.pointerId);
+      } catch {
+        /* уже отпущен */
+      }
+    };
+    /* потянули — значит не выбирали строку под курсором */
+    const tap = (e: MouseEvent) => {
+      if (!dragged.current) return;
+      dragged.current = false;
+      e.stopPropagation();
+      e.preventDefault();
+    };
+
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('click', tap, true);
+    return () => {
+      el.removeEventListener('pointerdown', down);
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      el.removeEventListener('click', tap, true);
+    };
+  }, []);
 
   useEffect(() => {
     const el = box.current;

@@ -22,18 +22,18 @@ export default function Guests({ id }: { id: string }) {
 
   return (
     <Shell
-      active="Вечер"
+      active="Мероприятие"
       title="Гости"
       caption="Кто принёс кадры: имя появляется, когда гость заливает свои фото, — аккаунта не нужно."
       note={
         <>
           <b>Фотограф видит, кто что снял.</b> Имя гость оставляет сам при загрузке; без него кадр
-          остаётся в вечере, просто безымянным.
+          остаётся в мероприятии, просто безымянным.
         </>
       }
     >
       <div className="ghead">
-        <Back className="grb" fallback={`/e/${id}/`} label="Назад в вечер" />
+        <Back className="grb" fallback={`/e/${id}/`} label="Назад в мероприятие" />
         <span className="gttl">Гости</span>
         <span className="gcnt">{people(list.length)}</span>
       </div>

@@ -73,7 +73,7 @@ export default [
           );
           return { z: Number(document.querySelector('.lmap').dataset.zoom), sig: marks.sort().join('|') };
         });
-      /* Мигание жило внутри уровня 13: там пара вечеров слипалась на середине
+      /* Мигание жило внутри уровня 13: там пара мероприятий слипалась на середине
          и распадалась на краю. Подводим камеру к началу этого уровня, иначе
          проверка смотрит мимо. */
       const zoomNow = () => h.page.evaluate(() => Number(document.querySelector('.lmap').dataset.zoom));
@@ -168,7 +168,7 @@ export default [
           if (b.marks.some((m) => m.ids === st.ids)) continue;
           const parts = st.ids.split('+');
           const after = b.marks.filter((m) => parts.includes(m.ids));
-          /* распалась именно эта группа: вечера разошлись по разным меткам */
+          /* распалась именно эта группа: мероприятия разошлись по разным меткам */
           if (after.length !== parts.length) continue;
           splits++;
           if (st.off) continue;
@@ -245,7 +245,7 @@ export default [
     },
   },
   {
-    name: 'стопка: пять вечеров в одном адресе',
+    name: 'стопка: пять мероприятий в одном адресе',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => !!document.querySelector('.lstack'), 45000, 'стопка пинов');
@@ -253,7 +253,7 @@ export default [
       /* стопок теперь много (2+ в пятне): берём самую большую и сверяем её же число */
       const counts = await h.page.$$eval('.lstack b', (els) => els.map((el) => Number(el.textContent)));
       const want = Math.max(...counts);
-      h.ok(want >= 5, `в самой большой стопке ${want} вечеров, ждали ≥5`);
+      h.ok(want >= 5, `в самой большой стопке ${want} мероприятий, ждали ≥5`);
       await h.click(h.page, '.lstack', counts.indexOf(want));
       await h.waitFor(() => !!document.querySelector('.sheet.clist'), 6000, 'лист стопки');
       const rows = await h.page.$$eval('.sheet.clist .srow', (els) => els.length);
@@ -263,7 +263,7 @@ export default [
       await h.click(h.page, '.sheet.clist .srow');
       await h.sleep(900);
       const s = await state(h.page);
-      h.eq(s.card, title, 'карточка вечера из стопки');
+      h.eq(s.card, title, 'карточка мероприятия из стопки');
       h.ok(!(await h.page.$('.sheet.clist')), 'лист стопки не закрылся');
     },
   },

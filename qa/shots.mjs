@@ -128,7 +128,7 @@ await sleep(500);
 await page.screenshot({ path: `${OUT}/09-calendar-390.png` });
 await page.keyboard.press('Escape');
 
-/* форма вечера: настройки вместо строк-утверждений */
+/* форма мероприятия: настройки вместо строк-утверждений */
 await page.goto(site.url + '/new/?at=55.75289,37.63512&near=ЦСИ Винзавод', { waitUntil: 'domcontentloaded' });
 await waitFor(page, () => !!document.querySelector('.segm'), 20000, 'настройки');
 await sleep(700);

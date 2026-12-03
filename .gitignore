@@ -5,3 +5,4 @@ qa-shots/
 next-env.d.ts
 *.tsbuildinfo
 .DS_Store
+*.bak-*

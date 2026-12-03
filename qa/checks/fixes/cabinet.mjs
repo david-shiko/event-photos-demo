@@ -4,12 +4,12 @@ import { clearGuest } from './helpers.mjs';
 
 export default [
   {
-    name: 'кабинет: созданный вечер открывает себя',
+    name: 'кабинет: созданное мероприятие открывает себя',
     run: async (h) => {
       await h.go('/photographer/');
       await h.waitFor(() => document.querySelectorAll('.cab .ev').length > 0, 15000, 'карточки');
       const href = await h.page.$eval('.cab .ev', (el) => el.getAttribute('href'));
-      h.ok(href.includes('/e/demo/?id='), `карточка созданного вечера ведёт не туда: ${href}`);
+      h.ok(href.includes('/e/demo/?id='), `карточка созданного мероприятия ведёт не туда: ${href}`);
       await h.click(h.page, '.cab .ev');
       await h.sleep(900);
       const s = await h.page.evaluate(() => ({
@@ -17,10 +17,10 @@ export default [
         text: document.body.innerText.replace(/\s+/g, ' '),
         tiles: document.querySelectorAll('.th').length,
       }));
-      h.ok(s.url.includes('/e/demo/'), `адрес созданного вечера: ${s.url}`);
-      h.eq(s.tiles, 0, 'в новом вечере сразу 168 кадров');
-      h.ok(/Свадьба Маши и Кости/.test(s.text), 'созданный вечер открылся без своего названия');
-      h.ok(!/Свадьба Ани/.test(s.text), 'созданный вечер открылся как чужой');
+      h.ok(s.url.includes('/e/demo/'), `адрес созданного мероприятия: ${s.url}`);
+      h.eq(s.tiles, 0, 'в новом мероприятии сразу 168 кадров');
+      h.ok(/Свадьба Маши и Кости/.test(s.text), 'созданное мероприятие открылось без своего названия');
+      h.ok(!/Свадьба Ани/.test(s.text), 'созданное мероприятие открылось как чужое');
       h.ok(/кадров пока нет|ещё в обработке/i.test(s.text), 'нет честного «кадров ещё нет»');
     },
   },
@@ -28,7 +28,7 @@ export default [
     name: 'Esc закрывает лайтбокс и лист',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.esgrid .th').length > 0, 15000, 'кадры вечера');
+      await h.waitFor(() => document.querySelectorAll('.esgrid .th').length > 0, 15000, 'кадры мероприятия');
       await h.click(h.page, '.esgrid .th', 0);
       await h.waitFor(() => !!document.querySelector('.lb'), 6000, 'лайтбокс');
       await h.page.keyboard.press('Escape');
@@ -42,9 +42,9 @@ export default [
     },
   },
   {
-    /* Один файл QR на все вечера уже был: в нём лежал чужой адрес. Теперь код рисуется
-       из ссылки этого вечера, а data-url показывает, куда он ведёт. */
-    name: 'QR: у каждого вечера свой адрес',
+    /* Один файл QR на все мероприятия уже был: в нём лежал чужой адрес. Теперь код рисуется
+       из ссылки этого мероприятия, а data-url показывает, куда он ведёт. */
+    name: 'QR: у каждого мероприятия свой адрес',
     run: async (h) => {
       const qrOf = async (id) => {
         await h.go(`/e/${id}/`);
@@ -62,18 +62,19 @@ export default [
       };
       const a = await qrOf('7kd2qf9xm');
       const b = await qrOf('jazz-sol');
-      h.ok(a.url.includes('/e/7kd2qf9xm/'), `QR первого вечера ведёт в ${a.url}`);
-      h.ok(b.url.includes('/e/jazz-sol/'), `QR второго вечера ведёт в ${b.url}`);
-      h.ok(a.url !== b.url, 'у двух вечеров одинаковый адрес в QR');
+      h.ok(a.url.includes('/e/7kd2qf9xm/'), `QR первого мероприятия ведёт в ${a.url}`);
+      h.ok(b.url.includes('/e/jazz-sol/'), `QR второго мероприятия ведёт в ${b.url}`);
+      h.ok(a.url !== b.url, 'у двух мероприятий одинаковый адрес в QR');
       h.ok(a.src.startsWith('data:image/png'), 'QR — не готовый PNG');
-      h.near(a.w, 168, 2, 'ширина QR в листе');
+      /* лист «Ссылка и QR» переделан: код 232 под вертикальные строки площадки и имени */
+      h.near(a.w, 232, 2, 'ширина QR в листе');
     },
   },
   {
-    name: 'цифры: гостевые кадры кабинета и вечера согласны',
+    name: 'цифры: гостевые кадры кабинета и мероприятия согласны',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => !!document.querySelector('.estats'), 15000, 'шапка вечера');
+      await h.waitFor(() => !!document.querySelector('.estats'), 15000, 'шапка мероприятия');
       const eventGuests = await h.page.evaluate(() => {
         const t = document.querySelector('.estats')?.textContent ?? '';
         return Number((t.match(/(\d+) принесли гости/) ?? [])[1] ?? -1);
@@ -94,16 +95,16 @@ export default [
         const row = rows.find((r) => /принесли гости/.test(r.textContent));
         return Number(row?.querySelector('b')?.textContent ?? -1);
       });
-      h.ok(eventGuests > 0, `не прочитал гостевые кадры вечера: ${eventGuests}`);
+      h.ok(eventGuests > 0, `не прочитал гостевые кадры мероприятия: ${eventGuests}`);
       h.eq(report, sum, 'гостевые кадры в отчёте против суммы по карточкам кабинета');
-      h.ok(report >= eventGuests, `в отчёте ${report} гостевых кадров, а в одном вечере ${eventGuests}`);
+      h.ok(report >= eventGuests, `в отчёте ${report} гостевых кадров, а в одном мероприятии ${eventGuests}`);
     },
   },
   {
     name: 'плитка кадров: у каждого есть имя',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.esgrid .th').length > 0, 15000, 'кадры вечера');
+      await h.waitFor(() => document.querySelectorAll('.esgrid .th').length > 0, 15000, 'кадры мероприятия');
       const s = await h.page.evaluate(() => {
         const all = [...document.querySelectorAll('.esgrid .th')];
         const named = all.filter((t) => (t.getAttribute('aria-label') || '').trim().length > 4);
@@ -123,7 +124,7 @@ export default [
         [document.body.innerText, document.querySelector('.menu')?.innerText ?? ''].join(' ').replace(/\s+/g, ' '),
       );
       h.ok(!/заглушк/i.test(text), 'в сборке осталось «фото — заглушки»');
-      h.ok(!/31 вечеров|1 вечеров|2 вечеров|5 вечеров/i.test(text), 'падеж у числа вечеров сломан');
+      h.ok(!/1 мероприятий|2 мероприятий|3 мероприятий|4 мероприятий|31 мероприятий/i.test(text), 'падеж у числа мероприятий сломан');
     },
   },
 ];

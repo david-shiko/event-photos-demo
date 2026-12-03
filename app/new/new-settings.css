@@ -148,7 +148,7 @@
 .nv .keep { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 8px; flex: 1; }
 .nv .keep .stp { min-width: 0; }
 .nv .stp.off { opacity: 0.45; }
-/* число без выбора: у места в вечере нет колеса, крутить нечего */
+/* число без выбора: у места в мероприятии нет колеса, крутить нечего */
 .nv .stp .dwin.stat { cursor: default; text-align: center; }
 /* диск в форме: одна кнопка во всю строку, число внутри по центру */
 .nv .dbtn {

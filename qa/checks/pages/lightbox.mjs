@@ -1,4 +1,4 @@
-// Лайтбокс, карточка вечера в кабинете и загрузка без ?e=.
+// Лайтбокс, карточка мероприятия в кабинете и загрузка без ?e=.
 
 import { clearGuest, signIn } from './helpers.mjs';
 
@@ -7,7 +7,7 @@ export default [
     name: 'лайтбокс: скачивание и лайк',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
-      await h.waitFor(() => document.querySelectorAll('.esgrid .th').length > 0, 15000, 'кадры вечера');
+      await h.waitFor(() => document.querySelectorAll('.esgrid .th').length > 0, 15000, 'кадры мероприятия');
       await h.click(h.page, '.esgrid .th', 0);
       await h.waitFor(() => !!document.querySelector('.lb'), 6000, 'лайтбокс');
       /* кадр платный: вместо прямой ссылки на файл — кнопка со ценой и счёт */
@@ -25,24 +25,26 @@ export default [
       await h.sleep(300);
       await h.click(h.page, '.lb .acts button', 0);
       await h.sleep(300);
-      const meta = await h.page.$eval('.lb .meta .s', (el) => el.textContent);
-      h.ok(/1 ♥/.test(meta), `в строке кадра не обновился лайк: ${meta}`);
+      /* Продукт: подпись под кадром заняла строку под кадром, лайк живёт кнопкой.
+         Проверяем ту же вещь — что счётчик в интерфейсе обновился. */
+      const like = await h.page.$eval('.lb .acts button', (el) => el.textContent);
+      h.ok(/♥\s*1\b/.test(like), `кнопка лайка не обновилась: ${like}`);
     },
   },
   {
-    name: 'кабинет: карточка вечера открывается',
+    name: 'кабинет: карточка мероприятия открывается',
     run: async (h) => {
       await h.go('/');
       await signIn(h);
       await h.go('/photographer/');
-      await h.waitFor(() => document.querySelectorAll('.cab .ev').length > 0, 15000, 'карточки вечеров');
+      await h.waitFor(() => document.querySelectorAll('.cab .ev').length > 0, 15000, 'карточки мероприятий');
       const id = await h.page.$eval('.cab .ev', (el) => el.getAttribute('href'));
-      h.ok(!!id && id.startsWith(`${h.prefix}/e/`), `карточка вечера не ссылка: ${id}`);
+      h.ok(!!id && id.startsWith(`${h.prefix}/e/`), `карточка мероприятия не ссылка: ${id}`);
       await h.click(h.page, '.cab .ev');
       await h.sleep(900);
-      /* у демо-вечера адрес с параметром ?id=, поэтому сверяем путь вместе с запросом */
+      /* у демо-мероприятия адрес с параметром ?id=, поэтому сверяем путь вместе с запросом */
       const path = await h.page.evaluate(() => location.pathname + location.search);
-      h.eq(path, id, 'адрес после клика по карточке вечера');
+      h.eq(path, id, 'адрес после клика по карточке мероприятия');
     },
   },
   {
@@ -66,8 +68,8 @@ export default [
       h.eq(s.accept, 'image/*,video/*', 'выбор принимает не фото и видео');
       h.eq(s.multiple, true, 'нельзя выбрать пачку файлов');
       h.eq(s.picks, 1, 'кнопка выбора не одна');
-      h.ok(!s.anya, 'на загрузке без вечера стоит чужой вечер');
-      h.ok(!s.evlink, 'загрузка без ?e= ссылается на конкретный вечер');
+      h.ok(!s.anya, 'на загрузке без мероприятия стоит чужое мероприятие');
+      h.ok(!s.evlink, 'загрузка без ?e= ссылается на конкретное мероприятие');
     },
   },
 ];

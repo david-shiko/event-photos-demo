@@ -4,12 +4,14 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Shell from './Shell';
 import Back from './Nav';
+import AuthSheet from './AuthSheet';
+import { useAuth } from '@/lib/auth';
 import { eventFor, frames, mapEvents, plural } from '@/lib/data';
 import { markUploaded } from '@/lib/client';
 import { readUploads, removeUpload, saveUpload } from '@/lib/uploads';
 
 /* Галерея под рамкой выбора: сначала то, что человек уже принёс сюда, иначе —
-   последние кадры вечера. Порядок один — по времени кадра, не по лайкам. */
+   последние кадры мероприятия. Порядок один — по времени кадра, не по лайкам. */
 const SHOW = 12;
 const sample = mapEvents.find((e) => e.featured) ?? mapEvents[0];
 
@@ -33,8 +35,8 @@ const isVideo = (f: File) => f.type.startsWith('video/') || /\.(mov|mp4|m4v|webm
 type St = 'wait' | 'run' | 'done' | 'off' | 'err';
 
 export default function Uploader() {
-  /* вечер, в который льём: приходит ссылкой ?e=…, а не записан в код.
-     Без него экран работает как демо загрузки — счётчики вечера не трогает. */
+  /* мероприятие, в которое льём: приходит ссылкой ?e=…, а не записан в код.
+     Без него экран работает как демо загрузки — счётчики мероприятия не трогает. */
   const [ev, setEv] = useState<{ id: string; title: string } | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [chosen, setChosen] = useState(false);
@@ -42,9 +44,14 @@ export default function Uploader() {
   const [state, setState] = useState<Record<string, St>>({});
   const [running, setRunning] = useState(false);
   const [err, setErr] = useState('');
-  /* свои кадры этого вечера: имена и картинки из IndexedDB, свежие первыми */
+  /* свои кадры этого мероприятия: имена и картинки из IndexedDB, свежие первыми */
   const [mine, setMine] = useState<{ id: string; url: string; video: boolean }[]>([]);
   const [round, setRound] = useState(0);
+  /* подпись под кадром: выключена, пока человек сам её не поставит */
+  const [signed, setSigned] = useState(false);
+  /* анониму подписывать нечем — сначала существующий лист входа */
+  const [login, setLogin] = useState(false);
+  const { auth, signIn } = useAuth();
   const input = useRef<HTMLInputElement>(null);
   const urls = useRef<string[]>([]);
   /* отменённые файлы: очередь их пропускает, а уже записанный в базу — удаляет */
@@ -55,11 +62,11 @@ export default function Uploader() {
   const done = items.length > 0 && items.every((f) => state[f.id] === 'done');
   const bytes = items.reduce((s, f) => s + f.bytes, 0);
 
-  /* вечер экрана: из ссылки ?e=…, а без неё — тот, что в демо открыт первым */
+  /* мероприятие экрана: из ссылки ?e=…, а без неё — тот, что в демо открыт первым */
   const view = useMemo(() => eventFor(ev?.id ?? sample.id), [ev]);
-  /* последние кадры вечера по времени: свежие первыми, как и свои */
+  /* последние кадры мероприятия по времени: свежие первыми, как и свои */
   const last = useMemo(() => [...view.photos].slice(-SHOW).reverse(), [view]);
-  /* свои кадры — первым рядом, остальное добиваем кадрами вечера: сетка без дыр */
+  /* свои кадры — первым рядом, остальное добиваем кадрами мероприятия: сетка без дыр */
   const own = mine.slice(0, 3);
   const rest = last.slice(0, Math.max(0, SHOW - own.length));
 
@@ -77,11 +84,11 @@ export default function Uploader() {
   }, []);
 
   useEffect(() => {
-    /* гость залил кадр — время съёмки запоминаем за вечером, а не за экраном */
+    /* гость залил кадр — время съёмки запоминаем за мероприятием, а не за экраном */
     if (done) markUploaded(ev?.id ?? 'demo', '21:40');
   }, [done, ev]);
 
-  /* что уже принесли в этот вечер: читаем при открытии и после каждой заливки */
+  /* что уже принесли в это мероприятие: читаем при открытии и после каждой заливки */
   useEffect(() => {
     let alive = true;
     const made: string[] = [];
@@ -151,7 +158,11 @@ export default function Uploader() {
       setProgress((p) => ({ ...p, [f.id]: 8 }));
       let key = '';
       try {
-        key = await saveUpload(ev?.id ?? 'demo', f.file);
+        key = await saveUpload(
+          ev?.id ?? 'demo',
+          f.file,
+          signed ? (auth?.name ?? undefined) : undefined,
+        );
       } catch {
         setState((s) => ({ ...s, [f.id]: 'err' }));
         setErr('Не хватило места в браузере. Уберите пару файлов и попробуйте снова.');
@@ -189,6 +200,19 @@ export default function Uploader() {
     setProgress((p) => Object.fromEntries(items.map((f) => [f.id, p[f.id] >= 100 ? 100 : 0])) as Record<string, number>);
   };
 
+  /* галочка ставится один раз на очередь: подписываем всё, что залито с ней */
+  const wantSigned = () => {
+    if (signed) {
+      setSigned(false);
+      return;
+    }
+    if (auth) {
+      setSigned(true);
+      return;
+    }
+    setLogin(true);
+  };
+
   const retry = (id: string) => {
     off.current.delete(id);
     setState((s) => ({ ...s, [id]: 'wait' }));
@@ -203,7 +227,7 @@ export default function Uploader() {
       note={
         <>
           <b>Здесь решается главная боль.</b> Фотографу не надо писать десяти людям «скиньте, что
-          снимали»: гость открыл ссылку, выбрал файлы, закрыл экран — кадры уже в вечере.
+          снимали»: гость открыл ссылку, выбрал файлы, закрыл экран — кадры уже в мероприятии.
         </>
       }
     >
@@ -254,8 +278,8 @@ export default function Uploader() {
 
             {rest.length > 0 && own.length === 0 && (
               <div className="gsec">
-                <b>В вечере уже {frames(view.counts.all)}</b>
-                <Link href={`/e/${view.id}/`}>открыть вечер ›</Link>
+                <b>В мероприятии уже {frames(view.counts.all)}</b>
+                <Link href={`/e/${view.id}/`}>открыть мероприятие ›</Link>
               </div>
             )}
 
@@ -274,8 +298,8 @@ export default function Uploader() {
                   ))}
                   {own.length > 0 && rest.length > 0 && (
                     <div className="gsec in">
-                      <b>Весь вечер · {frames(view.counts.all)}</b>
-                      <Link href={`/e/${view.id}/`}>открыть вечер ›</Link>
+                      <b>Всё мероприятие · {frames(view.counts.all)}</b>
+                      <Link href={`/e/${view.id}/`}>открыть мероприятие ›</Link>
                     </div>
                   )}
                   {rest.map((p) => (
@@ -291,7 +315,7 @@ export default function Uploader() {
                 </div>
                 <div className="gfoot">
                   {own.length > 0
-                    ? 'Ваши кадры уже в вечере: фотограф видит, кто что принёс.'
+                    ? 'Ваши кадры уже в мероприятии: фотограф видит, кто что принёс.'
                     : 'Кадры фотографа и других гостей — ваши встанут рядом.'}
                 </div>
               </>
@@ -318,6 +342,17 @@ export default function Uploader() {
               )}
               {done && <span className="go" style={{ background: '#eef4ea', color: '#2f7a4c' }}>готово</span>}
             </div>
+
+            <label className="aul">
+              <input type="checkbox" checked={signed} onChange={wantSigned} />
+              <span className="aub" aria-hidden="true">
+                {signed ? '✓' : ''}
+              </span>
+              <span className="aut">
+                <b>Показать моё авторство</b>
+                <i>добавим подпись к фотографии</i>
+              </span>
+            </label>
           </div>
         )}
 
@@ -380,18 +415,29 @@ export default function Uploader() {
         {running && (
           <div className="banner">
             Можно закрыть экран и вернуться в чат — загрузка продолжится. Мы пришлём сообщение,
-            когда кадры появятся в вечере.
+            когда кадры появятся в мероприятии.
           </div>
         )}
 
         {done && (
           <div className="banner">
-            {items.length} {plural(items.length, 'файл', 'файла', 'файлов')} в вечере. Спасибо —
+            {items.length} {plural(items.length, 'файл', 'файла', 'файлов')} в мероприятии. Спасибо —
             фотограф увидит их сразу.
           </div>
         )}
 
       </div>
+
+      {login && (
+        <AuthSheet
+          onClose={() => setLogin(false)}
+          onDone={(via) => {
+            signIn(via);
+            setLogin(false);
+            setSigned(true);
+          }}
+        />
+      )}
     </Shell>
   );
 }

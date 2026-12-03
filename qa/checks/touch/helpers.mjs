@@ -42,7 +42,7 @@ export const card = (page) =>
       text: c.querySelector('.pt')?.textContent ?? '',
       href: c.getAttribute('href'),
       marker: !!c.closest('.maplibregl-marker'),
-      /* карточка сама — ссылка: второй тап по ней ведёт в вечер */
+      /* карточка сама — ссылка: второй тап по ней ведёт в мероприятие */
       tag: c.tagName,
       buttons: c.querySelectorAll('button').length,
       x: Math.round(r.x + r.width / 2),

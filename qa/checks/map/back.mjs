@@ -1,14 +1,14 @@
-// Возврат с вечера на карту и карточка пина.
+// Возврат с мероприятия на карту и карточка пина.
 
 import { PX_PER_MIN, freeSpot, pan, stable, state, dragFrom, fillPoint, knobPoint, openDay } from './helpers.mjs';
 import { sleep } from '../../browser.mjs';
 
 export default [
   {
-    /* Возврат с вечера на карту не показывает пустое полотно: прежний кадр карты
+    /* Возврат с мероприятия на карту не показывает пустое полотно: прежний кадр карты
        лежит сверху, пока живая карта не отрисовала тайлы. Без этого человек видит
        полсекунды серого — «карта снова грузится». */
-    name: 'карта: возврат из вечера показывает прежний кадр сразу',
+    name: 'карта: возврат из мероприятия показывает прежний кадр сразу',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => document.querySelectorAll('.lpin').length > 0, 60000, 'пины');
@@ -28,7 +28,7 @@ export default [
       await h.waitFor(() => !!document.querySelector('.pincard'), 20000, 'карточка пина');
       await sleep(600);
       await h.click(h.page, '.pincard');
-      await h.waitFor(() => /\/e\//.test(location.pathname), 20000, 'страница вечера');
+      await h.waitFor(() => /\/e\//.test(location.pathname), 20000, 'страница мероприятия');
       await sleep(700);
       const t0 = Date.now();
       await h.page.goBack();

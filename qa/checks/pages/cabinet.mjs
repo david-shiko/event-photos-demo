@@ -1,12 +1,12 @@
-// Кабинет, счётчики вечера и возврат на карту.
+// Кабинет, счётчики мероприятия и возврат на карту.
 
 import { clearGuest, signIn } from './helpers.mjs';
 
 export default [
   {
-    name: 'кабинет: прокручивается до плашки «Создать вечер»',
+    name: 'кабинет: прокручивается до плашки «Создать мероприятие»',
     run: async (h) => {
-      /* созданный вечер добавляет карточку: контент перестаёт влезать в экран,
+      /* созданное мероприятие добавляет карточку: контент перестаёт влезать в экран,
          и без прокрутки нижняя плашка просто недоступна */
       await h.go('/u/');
       await clearGuest(h);
@@ -41,12 +41,12 @@ export default [
         return { top: Math.round(c.scrollTop), plate: Math.round(plate.bottom), bottom: Math.round(cr.bottom) };
       });
       h.ok(after.top > 0, 'колесо не прокрутило кабинет');
-      h.ok(after.plate <= after.bottom + 1, `плашка «Новый вечер» осталась под краем: ${after.plate} > ${after.bottom}`);
+      h.ok(after.plate <= after.bottom + 1, `плашка «Новое мероприятие» осталась под краем: ${after.plate} > ${after.bottom}`);
       await clearGuest(h);
     },
   },
   {
-    name: 'вечер: сумма моментов равна счётчику',
+    name: 'мероприятие: сумма моментов равна счётчику',
     run: async (h) => {
       await h.go('/e/7kd2qf9xm/');
       await h.waitFor(() => document.querySelectorAll('.eidx a').length > 0, 15000, 'содержание');
@@ -69,13 +69,13 @@ export default [
       );
       const off = secs.filter((x) => x.count !== x.tiles);
       h.eq(off.length, 0, `в секциях кадров не как в строке: ${off.map((x) => x.label + ' ' + x.tiles + '/' + x.count).join(', ')}`);
-      h.eq(secs.reduce((a, x) => a + x.tiles, 0), s.all, 'все кадры вечера против счётчика');
+      h.eq(secs.reduce((a, x) => a + x.tiles, 0), s.all, 'все кадры мероприятия против счётчика');
     },
   },
   {
-    name: 'вечер: назад возвращает на тот экран, откуда пришли',
+    name: 'мероприятие: назад возвращает на тот экран, откуда пришли',
     run: async (h) => {
-      /* пришли из списка вечеров: назад — карта со списком, а не голая карта.
+      /* пришли из списка мероприятий: назад — карта со списком, а не голая карта.
          Проверяем и вход по адресу пина: пин стоит в адресе, но список с него
          открывают так же, и «‹» должна вернуть в список, а не к пину */
       const viaList = async (entry) => {
@@ -84,7 +84,7 @@ export default [
         await h.click(h.page, '.mslist');
         await h.sleep(500);
         await h.click(h.page, '.mlist .mrow');
-        await h.waitFor(() => !!document.querySelector('.ehead .rb'), 8000, 'вечер');
+        await h.waitFor(() => !!document.querySelector('.ehead .rb'), 8000, 'мероприятие');
         await h.click(h.page, '.ehead .rb');
         await h.sleep(1200);
         return h.page.evaluate(() => ({
@@ -103,7 +103,7 @@ export default [
     },
   },
   {
-    name: 'карта: возврат из вечера держит окно и камеру',
+    name: 'карта: возврат из мероприятия держит окно и камеру',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => document.querySelectorAll('.lpin, .lstack').length > 0, 45000, 'пины');
@@ -125,7 +125,7 @@ export default [
       await h.click(h.page, '.mslist');
       await h.sleep(400);
       await h.click(h.page, '.mlist .mrow');
-      await h.waitFor(() => !!document.querySelector('.ehead .rb'), 8000, 'вечер');
+      await h.waitFor(() => !!document.querySelector('.ehead .rb'), 8000, 'мероприятие');
       await h.click(h.page, '.ehead .rb');
       await h.waitFor(() => document.querySelectorAll('.lpin, .lstack').length > 0, 45000, 'пины после возврата');
       await h.sleep(1200);

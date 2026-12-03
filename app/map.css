@@ -45,6 +45,9 @@
 .maplibregl-canvas { filter: saturate(0.8) sepia(0.1) contrast(0.98); }
 
 .maplibregl-ctrl-top-right { top: 50px; right: 4px; }
+/* у maplibre каждый контрол с margin 10px: со сбросом кнопки зума встают на 4px,
+   в одну колонку с кругом входа, а не на 14 */
+.maplibregl-ctrl-top-right .maplibregl-ctrl { margin: 0; }
 .maplibregl-ctrl-group {
   background: var(--panel) !important;
   border-radius: 10px !important;
@@ -60,7 +63,7 @@
 .maplibregl-ctrl-group button:hover { background: #f3efe6 !important; }
 .maplibregl-ctrl-attrib { display: none; }
 
-/* ---------- точки вечеров ---------- */
+/* ---------- точки мероприятий ---------- */
 .lpwrap { background: none; border: 0; }
 
 .lpin {

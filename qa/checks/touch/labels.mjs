@@ -1,4 +1,4 @@
-// Подписи пинов и карточка вечера на карте.
+// Подписи пинов и карточка мероприятия на карте.
 
 import { wideSpot, hitPin, card } from './helpers.mjs';
 import { sleep } from '../../browser.mjs';
@@ -66,7 +66,7 @@ export default [
       const pin = await hitPin(h.page);
       h.ok(!!pin, 'ни по одному пину не попасть курсором');
       await h.page.mouse.click(pin.x, pin.y);
-      await h.waitFor(() => !!document.querySelector('.pincard'), 6000, 'карточка вечера');
+      await h.waitFor(() => !!document.querySelector('.pincard'), 6000, 'карточка мероприятия');
       await sleep(500);
       const s = await h.page.evaluate(() => {
         const card = document.querySelector('.pincard');
@@ -78,8 +78,8 @@ export default [
         ).length;
         return { title, seen, chip: chip ? getComputedStyle(chip).opacity : null };
       });
-      h.ok(s.title.length > 2, 'в карточке нет названия вечера');
-      h.eq(s.seen, 1, 'название вечера видно сразу в нескольких местах');
+      h.ok(s.title.length > 2, 'в карточке нет названия мероприятия');
+      h.eq(s.seen, 1, 'название мероприятия видно сразу в нескольких местах');
       h.eq(s.chip, '0', 'подпись под выбранным пином осталась — дубль названия');
     },
   },
@@ -92,7 +92,7 @@ export default [
       const pin = await hitPin(h.page);
       h.ok(!!pin, 'ни по одному пину не попасть курсором');
       await h.page.mouse.click(pin.x, pin.y);
-      await h.waitFor(() => !!document.querySelector('.pincard'), 6000, 'карточка вечера');
+      await h.waitFor(() => !!document.querySelector('.pincard'), 6000, 'карточка мероприятия');
       /* карточка встаёт за 140 мс и доезжает до пина: раньше этого её прямоугольник врёт */
       await sleep(400);
       const c = await card(h.page);

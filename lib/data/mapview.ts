@@ -1,6 +1,6 @@
 import { windowMinutes, type MapEvent } from './base';
 
-/** Семь дней вокруг вечера: полоса дней на карте. */
+/** Семь дней вокруг мероприятия: полоса дней на карте. */
 export const DAYS = [
   { label: '10 июля', short: 'чт', dow: 'четверг' },
   { label: '11 июля', short: 'пт', dow: 'пятница' },
@@ -13,7 +13,7 @@ export const DAYS = [
 
 export const dayIndex = (label: string) => DAYS.findIndex((d) => d.label === label);
 
-/** Начало вечера на общей шкале: 0 = 10 июля, 00:00. */
+/** Начало мероприятия на общей шкале: 0 = 10 июля, 00:00. */
 export const eventSpan = (e: MapEvent) => {
   const idx = Math.max(0, dayIndex(e.when.split(', ')[0]));
   const { from, to } = windowMinutes(e.when);
@@ -30,7 +30,7 @@ export const clockOf = (m: number) => {
   return { time: `${hh}:${mm}`, day, label: DAYS[Math.max(0, Math.min(6, day))].label };
 };
 
-/* Ориентиры центра: демо-геокодер. Нужен, чтобы лист «Новый вечер здесь» называл
+/* Ориентиры центра: демо-геокодер. Нужен, чтобы лист «Новое мероприятие здесь» называл
    адрес точки, а не «вокруг никого». Настоящий геокодер — одна строка в API-слое. */
 const PLACES: { name: string; addr: string; lat: number; lng: number }[] = [
   { name: 'Лофт «Красный Октябрь»', addr: 'Берсеневская наб., 6', lat: 55.7394, lng: 37.6078 },
@@ -54,4 +54,9 @@ export function placeOf(p: { lat: number; lng: number }) {
     if (!best || m < best.m) best = { ...pl, m };
   }
   return best && best.m <= 1200 ? best : null;
+}
+
+/** Адрес площадки по её названию: строка под QR, а не отдельное поле в данных. */
+export function addrOf(venue: string) {
+  return PLACES.find((p) => p.name === venue)?.addr ?? '';
 }

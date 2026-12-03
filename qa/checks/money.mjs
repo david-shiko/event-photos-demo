@@ -1,6 +1,6 @@
 /*
- * Кабинет: деньги. Проверяем не «цифра нарисовалась», а что она выведена из вечеров:
- * доли дают выручку, карточки вечеров складываются в месяц, остаток — разность.
+ * Кабинет: деньги. Проверяем не «цифра нарисовалась», а что она выведена из мероприятий:
+ * доли дают выручку, карточки мероприятий складываются в месяц, остаток — разность.
  */
 
 /** кабинет открыт только вошедшему: этим проверкам вход не по теме, входим заранее */
@@ -31,7 +31,7 @@ const moneyRows = (h) =>
     })),
   );
 
-/** Карточки вечеров: заказы, выручка и доля фотографа из нижней строки. */
+/** Карточки мероприятий: заказы, выручка и доля фотографа из нижней строки. */
 const eveningMoney = (h) =>
   h.page.$$eval('.cab .ev .r3', (els) =>
     els
@@ -65,20 +65,20 @@ export default [
     },
   },
   {
-    name: 'деньги: вечера складываются в итог месяца',
+    name: 'деньги: мероприятия складываются в итог месяца',
     run: async (h) => {
       await openCabinet(h);
-      await h.waitFor(() => document.querySelectorAll('.cab .ev .r3').length > 0, 15000, 'вечера');
+      await h.waitFor(() => document.querySelectorAll('.cab .ev .r3').length > 0, 15000, 'мероприятия');
       const rows = await moneyRows(h);
       const value = (re) => num(rows.find((r) => re.test(r.label))?.value);
       const cards = await eveningMoney(h);
-      h.ok(cards.length > 0, 'ни у одного вечера нет денег');
+      h.ok(cards.length > 0, 'ни у одного мероприятия нет денег');
       const orders = cards.reduce((s, c) => s + c.orders, 0);
       const revenue = cards.reduce((s, c) => s + c.revenue, 0);
       h.eq(orders, value(/Заказов от гостей/), 'заказы в карточках не дают «Заказов от гостей»');
-      h.eq(revenue, value(/Выручка с гостей/), 'выручка вечеров не даёт «Выручку с гостей»');
+      h.eq(revenue, value(/Выручка с гостей/), 'выручка мероприятий не даёт «Выручку с гостей»');
       for (const c of cards) {
-        h.near((c.share / c.revenue) * 100, 40, 1, `доля вечера на ${c.revenue} ₽ не 40 %`);
+        h.near((c.share / c.revenue) * 100, 40, 1, `доля мероприятия на ${c.revenue} ₽ не 40 %`);
       }
       const tile = num(
         await h.page.evaluate(
@@ -105,16 +105,16 @@ export default [
     },
   },
   {
-    name: 'деньги: плашка «Создать вечер» без цены, гигабайт и сроков',
+    name: 'деньги: плашка «Создать мероприятие» без цены, гигабайт и сроков',
     run: async (h) => {
       await openCabinet(h);
-      await h.waitFor(() => !!document.querySelector('.cab .pay'), 15000, 'плашка нового вечера');
+      await h.waitFor(() => !!document.querySelector('.cab .pay'), 15000, 'плашка нового мероприятия');
       const plate = await h.page.$eval('.cab .pay', (el) => el.innerText.replace(/\s+/g, ' ').trim());
-      h.ok(/Создать вечер/.test(plate), `нет кнопки создания вечера: ${plate}`);
+      h.ok(/Создать мероприятие/.test(plate), `нет кнопки создания мероприятия: ${plate}`);
       h.ok(!/₽/.test(plate), `в плашке осталась цена: ${plate}`);
       h.ok(!/ГБ|дней/.test(plate), `в плашке остались гигабайты и сроки: ${plate}`);
       const cab = await h.page.$eval('.cab', (el) => el.innerText.replace(/\s+/g, ' '));
-      h.ok(!/оплачено/.test(cab), 'в кабинете осталось «690 ₽ оплачено» за вечер');
+      h.ok(!/оплачено/.test(cab), 'в кабинете осталось «690 ₽ оплачено» за мероприятие');
     },
   },
   {

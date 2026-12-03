@@ -1,0 +1,25 @@
+# Один адрес: и сайт, и API. Куки тогда свои, CORS не нужен, SameSite=Lax работает.
+{$DOMAIN} {
+	encode zstd gzip
+
+	# JSON ходит маленьким, файл — потоком до лимита бэкенда (64 МБ) плюс запас на обвязку
+	request_body {
+		max_size 70MB
+	}
+
+	handle /api/* {
+		reverse_proxy api:8787
+	}
+
+	handle {
+		root * /srv/site
+		try_files {path} {path}.html {path}/index.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+}

@@ -4,14 +4,17 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import Tile from './Tile';
 import { frames, type Moment } from '@/lib/data';
 
-/* Часы на общей шкале: 25:20 показываем как 01:20 — гость видит время вечера, не сутки. */
+/* Часы на общей шкале: 25:20 показываем как 01:20 — гость видит время мероприятия, не сутки. */
 const clock = (m: number) => {
   const rest = ((Math.round(m) % 1440) + 1440) % 1440;
   return `${String(Math.floor(rest / 60)).padStart(2, '0')}:${String(rest % 60).padStart(2, '0')}`;
 };
 
-const metaOf = (m: Moment) =>
-  `${frames(m.count)} · ${m.rest ? 'без разбора' : m.mine ? 'только что' : `${clock(m.from)}–${clock(m.to)}`}`;
+/* тихая ссылка не показывает часы: счётчик кадров остаётся, время уходит */
+const metaOf = (m: Moment, hideTime: boolean) =>
+  `${frames(m.count)}${
+    m.rest || hideTime ? '' : ` · ${m.mine ? 'только что' : `${clock(m.from)}–${clock(m.to)}`}`
+  }`;
 
 /* Содержание и секции — один экран: строка содержания не открывает новый экран,
    а прокручивает к своей секции. Заголовок секции липнет к верху списка, поэтому
@@ -23,14 +26,17 @@ export default function EventSections({
   onTap,
   onLong,
   onBuy,
+  hideTime = false,
 }: {
   moments: Moment[];
   box: RefObject<HTMLDivElement | null>;
   picked: number[];
   onTap: (id: number) => void;
   onLong: (id: number) => void;
-  /* белая кнопка у названия секции: покупается этот момент, а не весь вечер */
+  /* белая кнопка у названия секции: покупается этот момент, а не всё мероприятие */
   onBuy: (i: number) => void;
+  /* у тихой ссылки часы моментов не показываем */
+  hideTime?: boolean;
 }) {
   const [stuck, setStuck] = useState(-1);
   const heads = useRef<(HTMLDivElement | null)[]>([]);
@@ -64,7 +70,7 @@ export default function EventSections({
     };
   }, [box, moments.length]);
 
-  /* Переход без шага истории: «назад» в браузере уводит с вечера, а не листает
+  /* Переход без шага истории: «назад» в браузере уводит с мероприятия, а не листает
      секции — иначе кнопка «‹» в шапке ведёт себя неожиданно. Возврат — «↑».
      Едем плавно: телепорт через пол-экрана читался как «страница перезагрузилась». */
   const jump = (e: React.MouseEvent<HTMLAnchorElement>, i: number) => {
@@ -107,7 +113,7 @@ export default function EventSections({
               <span className="tx">
                 <b>{m.label}</b>
               </span>
-              <i>{metaOf(m)}</i>
+              <i>{metaOf(m, hideTime)}</i>
               <span className="ch" aria-hidden="true">
                 ›
               </span>
@@ -135,7 +141,7 @@ export default function EventSections({
             <button className="dl" onClick={() => onBuy(i)}>
               Скачать
             </button>
-            <span>{metaOf(m)}</span>
+            <span>{metaOf(m, hideTime)}</span>
             <button className="toidx" onClick={toIndex} aria-label="К содержанию">
               ↑
             </button>

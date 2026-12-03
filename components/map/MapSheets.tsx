@@ -1,6 +1,6 @@
 'use client';
 
-/* Два листа карты: точка «Новый вечер здесь» и стопка вечеров одного адреса.
+/* Два листа карты: точка «Новое мероприятие здесь» и стопка мероприятий одного адреса.
    Ровно те же разметка и классы, что стояли в MapView, — вынесены, чтобы карта читалась. */
 import Sheet from '@/components/Sheet';
 import { frames, plural, type MapEvent } from '@/lib/data';
@@ -26,13 +26,13 @@ export default function MapSheets({
     <>
       {blank && (
         <Sheet onClose={onCloseBlank} closeLabel="Отмена">
-          <div className="st">Новый вечер здесь</div>
+          <div className="st">Новое мероприятие здесь</div>
           <div className="addr">{place ? `${place.name} · ${place.addr}` : 'Москва'}</div>
           <div className="coord">
             {blank.lat.toFixed(5)}, {blank.lng.toFixed(5)}
           </div>
           <button className="primary solo" onClick={onCreateHere}>
-            Создать вечер здесь
+            Создать мероприятие здесь
           </button>
         </Sheet>
       )}
@@ -40,7 +40,7 @@ export default function MapSheets({
       {cluster && (
         <Sheet onClose={onCloseCluster} className="clist">
           <div className="st">
-            {cluster[0].venue} · {cluster.length} {plural(cluster.length, 'вечер', 'вечера', 'вечеров')}
+            {cluster[0].venue} · {cluster.length} {plural(cluster.length, 'мероприятие', 'мероприятия', 'мероприятий')}
           </div>
           {cluster.slice(0, 15).map((e) => (
             <button key={e.id} className="srow" onClick={() => onPick(e.id)}>

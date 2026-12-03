@@ -5,12 +5,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Lightbox from './Lightbox';
 import PaySheet, { type PayKind } from './PaySheet';
 import { framePrice } from '@/lib/pricing';
-import Qr from './Qr';
 import PreEvent from './PreEvent';
+import ShareSheet from './ShareSheet';
 import Shell from './Shell';
 import EventSections from './EventSections';
+import WhoChips, { type Who } from './WhoChips';
 import {
   DAYS,
+  PRO,
+  authorsOf,
   clockMinutes,
   eventFor,
   frames,
@@ -20,7 +23,8 @@ import {
   type Moment,
   type Photo,
 } from '@/lib/data';
-import { markListBack, readUploaded, useCopy } from '@/lib/client';
+import { markListBack, readHidden, readUploaded, saveFrames, saveHidden, useCopy } from '@/lib/client';
+import { useAuth } from '@/lib/auth';
 import { readUploads } from '@/lib/uploads';
 import Back from './Nav';
 
@@ -29,19 +33,36 @@ export default function EventView({ id }: { id: string }) {
   const { from, to } = useMemo(() => windowMinutes(event.window), [event.window]);
   const [picked, setPicked] = useState<number[]>([]);
   const [selecting, setSelecting] = useState(false);
+  /* кто снимал: все кадры, конкретный автор или гости без подписи */
+  const [who, setWho] = useState<Who>('all');
   /* лайтбокс листает кадры своей секции: рядом с кадром именно то, что гость видел */
   const [lb, setLb] = useState<{ sec: number; at: number } | null>(null);
   const [sheet, setSheet] = useState(false);
-  /* что человек покупает: вечер, момент или выбранные кадры */
+  /* что скрыть у этой ссылки: две независимые галки, по умолчанию ничего */
+  const [hideQ, setHideQ] = useState({ time: false, place: false });
+  /* что человек покупает: мероприятие, момент или выбранные кадры */
   const [pay, setPay] = useState<PayKind | null>(null);
   /* демо: ?pay=fail заставляет банк отказать — чтобы отказ можно было показать */
   const [decline, setDecline] = useState(false);
-  /* PNG того же QR: кнопка «Скачать» не должна вести в чужой файл */
-  const [qrPng, setQrPng] = useState<string | null>(null);
+  /* тихая ссылка: ?h=1 скрывает время, ?p=1 — место. Режим живёт в адресе,
+     поэтому скопированная ссылка остаётся тихой у получателя */
+  const [quiet, setQuiet] = useState({ time: false, place: false });
   /* кадры, которые гость правда залил: лежат в IndexedDB, а не в памяти вкладки */
   const [uploads, setUploads] = useState<Photo[]>([]);
   const box = useRef<HTMLDivElement | null>(null);
   const { done: copied, copy } = useCopy();
+  /* кадры, которые организатор убрал из галереи: файл у автора, здесь только флаг */
+  const [hidden, setHidden] = useState<number[]>([]);
+  /* организатор — тот, кто вошёл: в демо роль держит сессия, в бою — владелец мероприятия */
+  const { auth } = useAuth();
+  const owner = !!auth;
+
+  useEffect(() => setHidden(readHidden(event.id)), [event.id]);
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    setQuiet({ time: q.get('h') === '1', place: q.get('p') === '1' });
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -60,6 +81,7 @@ export default function EventView({ id }: { id: string }) {
               time: at,
               hour: Number(at.slice(0, 2)),
               source: 'guest' as const,
+              author: r.author,
               likes: 0,
               pos: '50% 50%',
               period: '',
@@ -80,25 +102,51 @@ export default function EventView({ id }: { id: string }) {
     [uploads, event.photos],
   );
 
+  const allCount = event.counts.all + uploads.length;
+  /* гости считаются по видимым кадрам: иначе строка в шапке спорит с сеткой */
+  const guestCount = photos.filter((p) => p.source === 'guest').length;
+  const dow = DAYS.find((d) => d.label === event.date)?.dow ?? '';
+
+  /* скрытое организатором уходит из галереи, но остаётся в списке скрытых */
+  const visible = useMemo(() => photos.filter((p) => !hidden.includes(p.id)), [photos, hidden]);
+  const hiddenCount = photos.length - visible.length;
+
+  /* кадры по фильтру: один список, из которого считаются и моменты, и счётчик в шапке */
+  const shown = useMemo(
+    () =>
+      who === 'all'
+        ? visible
+        : who === 'guests'
+          ? visible.filter((p) => !p.author)
+          : visible.filter((p) => p.author === who),
+    [visible, who],
+  );
+  const authors = useMemo(() => authorsOf(visible), [visible]);
+  const unsigned = useMemo(() => visible.filter((p) => !p.author).length, [visible]);
+
   /* моменты считаются по кадрам: названные фотографом, остальное — «Остальное» */
-  const base = useMemo(() => momentsOf(event.id, event.photos, from, to), [event.id, event.photos, from, to]);
+  const base = useMemo(() => momentsOf(event.id, shown, from, to), [event.id, shown, from, to]);
   const moments = useMemo(() => {
-    if (!uploads.length) return base;
+    const own = shown.filter((p) => p.id >= 100000);
+    if (!own.length) return base;
     const mine: Moment = {
       id: 'mine',
       label: 'Ваши кадры',
       from: 0,
       to: 0,
-      count: uploads.length,
-      photos: uploads,
+      count: own.length,
+      photos: own,
       mine: true,
     };
     return [mine, ...base];
-  }, [uploads, base]);
+  }, [shown, base]);
 
-  const allCount = event.counts.all + uploads.length;
-  const guestCount = event.counts.guests + uploads.length;
-  const dow = DAYS.find((d) => d.label === event.date)?.dow ?? '';
+  /* другой автор — другой экран: выбор и лайтбокс старого фильтра не переживают */
+  const pick = (w: Who) => {
+    setWho(w);
+    setSelecting(false);
+    setPicked([]);
+  };
 
   /* Esc закрывает верхний слой: сначала лайтбокс, потом лист, потом выбор. */
   useEffect(() => {
@@ -138,30 +186,24 @@ export default function EventView({ id }: { id: string }) {
     setPicked((prev) => (prev.includes(id) ? prev : [...prev, id]));
   };
 
-  /* скачивание: по файлу на кадр, без сервера. Серия длинная, поэтому 120 мс между
-     файлами — иначе браузер режет очередь и часть кадров теряется */
-  const savePhotos = (list: Photo[]) => {
-    list.forEach((p, i) => {
-        setTimeout(() => {
-          const a = document.createElement('a');
-          a.href = p.img;
-          a.download = `vecher-${event.id}-${p.id + 1}.${p.video ? 'mp4' : 'jpg'}`;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-        }, i * 120);
-      });
+  /* «скрыть» = убрать показ: файл у автора, карточка исчезает из галереи */
+  const hidePicked = () => {
+    const next = [...hidden, ...picked.filter((x) => !hidden.includes(x))];
+    setHidden(next);
+    saveHidden(event.id, next);
+    setSelecting(false);
+    setPicked([]);
   };
 
   if (event.state === 'draft') {
     return (
       <Shell
-        active="Вечер"
-        title="Вечер"
+        active="Мероприятие"
+        title="Мероприятие"
         caption={`${event.title}: кадров ещё нет. Ссылка уже есть, открывать по ней пока нечего.`}
         note={
           <>
-            <b>Пустой вечер — это экран, а не сетка-обманка.</b> Гость по такой ссылке видит дату,
+            <b>Пустое мероприятие — это экран, а не сетка-обманка.</b> Гость по такой ссылке видит дату,
             площадку и честное «кадры ещё не залиты»; счётчики из воздуха не рисуются.
           </>
         }
@@ -180,13 +222,13 @@ export default function EventView({ id }: { id: string }) {
 
   return (
     <Shell
-      active="Вечер"
-      title="Вечер"
+      active="Мероприятие"
+      title="Мероприятие"
       caption={`${frames(allCount)} от ${people(event.sources)} — в одном месте, по моментам.`}
       note={
         <>
           <b>Гости принесли {guestCount} кадров.</b> Фотограф не просил ни одного: они залили сами
-          по ссылке из чата — и вечер стал полнее, чем снимал он один.
+          по ссылке из чата — и мероприятие стало полнее, чем снимал он один.
         </>
       }
     >
@@ -202,31 +244,65 @@ export default function EventView({ id }: { id: string }) {
       </div>
 
       <div className="elist" ref={box} style={selecting ? { paddingBottom: 66 } : undefined}>
-        <div className="eover">
-          {event.date}
-          {dow ? `, ${dow}` : ''}
-        </div>
+        {/* тихая ссылка: ни даты, ни площадки — то, что организатор скрыл у ссылки */}
+        {!quiet.time && (
+          <div className="eover">
+            {event.date}
+            {dow ? `, ${dow}` : ''}
+          </div>
+        )}
         <div className="eh1">{event.title}</div>
-        {/* адрес ведёт на карту: сюда идут не за списком, а за пином — метку возврата снимаем */}
-        <Link
-          className="evenue"
-          href={`/?pin=${event.id}`}
-          aria-label={`Показать ${event.venue} на карте`}
-          onClick={() => markListBack(false)}
-        >
-          {event.venue}
-        </Link>
+        {!quiet.place && (
+          <Link
+            className="evenue"
+            href={`/?pin=${event.id}`}
+            aria-label={`Показать ${event.venue} на карте`}
+            onClick={() => markListBack(false)}
+          >
+            {event.venue}
+          </Link>
+        )}
         <div className="estats">
           <span className="dot-ok" />
-          <b>{frames(allCount)}</b> ·{' '}
-          <Link className="plink" href={`/e/${event.id}/guests/`}>
-            {people(event.sources)}
-          </Link>{' '}
-          · {guestCount} принесли гости
+          <b>{frames(shown.length)}</b> ·{' '}
+          {who === 'all' ? (
+            <>
+              <Link className="plink" href={`/e/${event.id}/guests/`}>
+                {people(event.sources)}
+              </Link>{' '}
+              · {guestCount} принесли гости
+            </>
+          ) : (
+            <>
+              всего {visible.length} ·{' '}
+              <Link className="plink" href={`/e/${event.id}/guests/`}>
+                {people(event.sources)}
+              </Link>
+            </>
+          )}
           <button className="dl" onClick={() => setPay({ type: 'evening' })}>
             Скачать
           </button>
         </div>
+
+        {/* строка авторов: кадры идут за ней, поэтому фильтр стоит над первым моментом */}
+        <WhoChips
+          authors={authors}
+          pro={PRO}
+          all={visible.length}
+          guests={unsigned}
+          who={who}
+          onPick={pick}
+        />
+
+        {/* что организатор убрал из галереи: вход в список и один клик на возврат */}
+        {owner && hiddenCount > 0 && (
+          <Link className="ehid" href={`/e/${event.id}/hidden/`}>
+            <span>Скрытые кадры</span>
+            <i>{frames(hiddenCount)}</i>
+            <b aria-hidden="true">›</b>
+          </Link>
+        )}
 
         <EventSections
           moments={moments}
@@ -234,6 +310,7 @@ export default function EventView({ id }: { id: string }) {
           picked={picked}
           onTap={tap}
           onLong={long}
+          hideTime={quiet.time}
           onBuy={(i) => setPay({ type: 'moment', name: moments[i].label, frames: moments[i].count })}
         />
       </div>
@@ -250,13 +327,19 @@ export default function EventView({ id }: { id: string }) {
           >
             Готово
           </button>
-          <button
-            className="primary"
-            disabled={picked.length === 0}
-            onClick={() => setPay({ type: 'basket', count: picked.length })}
-          >
-            Скачать {picked.length || ''}
-          </button>
+          {owner ? (
+            <button className="primary" disabled={picked.length === 0} onClick={hidePicked}>
+              Скрыть {picked.length || ''}
+            </button>
+          ) : (
+            <button
+              className="primary"
+              disabled={picked.length === 0}
+              onClick={() => setPay({ type: 'basket', count: picked.length })}
+            >
+              Скачать {picked.length || ''}
+            </button>
+          )}
         </div>
       )}
 
@@ -287,36 +370,21 @@ export default function EventView({ id }: { id: string }) {
                 : pay.type === 'moment'
                   ? (moments.find((m) => m.label === pay.name)?.photos ?? [])
                   : photos.filter((p) => picked.includes(p.id));
-            savePhotos(list);
+            saveFrames(list, event.id);
           }}
         />
       )}
 
       {sheet && (
-        <>
-          <button className="scrim" onClick={() => setSheet(false)} aria-label="Закрыть" />
-          <div className="sheet">
-            <div className="grab" />
-            <div className="st">Ссылка и QR</div>
-            <div className="qrw">
-              <Qr href={`/e/${event.id}/`} size={168} onReady={setQrPng} />
-            </div>
-            <div className="lnk">event.photos/s/{event.id}</div>
-            <div className="row2">
-              <button className="primary" onClick={() => copy(`https://event.photos/s/${event.id}`)}>
-                {copied ? 'Скопировано ✓' : 'Скопировать'}
-              </button>
-              <a className="ghost2" href={qrPng ?? '#'} download="vecher-qr.png">
-                Скачать QR
-              </a>
-            </div>
-            <div className="hint3">
-              Гости открывают без регистрации и приложения.
-              <br />
-              Ссылка живёт 90 дней с даты съёмки.
-            </div>
-          </div>
-        </>
+        <ShareSheet
+          event={event}
+          dow={dow}
+          hide={hideQ}
+          onHide={setHideQ}
+          onClose={() => setSheet(false)}
+          copy={copy}
+          copied={copied}
+        />
       )}
     </Shell>
   );

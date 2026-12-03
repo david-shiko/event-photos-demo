@@ -106,7 +106,7 @@ export default [
         spot = await find();
       }
       h.ok(!!spot, '«ещё N» не поймать: строка закрыта или за экраном');
-      h.ok(spot.titles.length > 5, `в стопке ${spot.titles.length} вечеров: «ещё» не появится`);
+      h.ok(spot.titles.length > 5, `в стопке ${spot.titles.length} мероприятий: «ещё» не появится`);
       const before = await h.page.evaluate(() => document.querySelectorAll('.sheet').length);
       await h.page.mouse.click(spot.x, spot.y);
       await sleep(700);
@@ -122,7 +122,7 @@ export default [
       h.eq(s.sheets, before, '«ещё N» открыло лист вместо раскрытия списка');
       h.ok(s.expanded, 'список не раскрылся: метка не помечена раскрытой');
       h.eq(s.more, 0, 'в раскрытом списке осталась строка «ещё»');
-      h.eq(s.rows.length, spot.titles.length, `строк ${s.rows.length}, а вечеров ${spot.titles.length}`);
+      h.eq(s.rows.length, spot.titles.length, `строк ${s.rows.length}, а мероприятий ${spot.titles.length}`);
       for (const t of spot.titles) {
         h.ok(s.rows.some((r) => t.startsWith(r.replace(/…$/, ''))), `в раскрытом списке нет «${t}»`);
       }

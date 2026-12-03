@@ -67,13 +67,18 @@ export default function Tile({
       onPointerLeave={clear}
       onContextMenu={(e) => e.preventDefault()}
       onClick={tap}
-      aria-label={`кадр ${photo.time}, ${photo.source === 'guest' ? 'гость' : 'фотограф'}${
+      aria-label={`кадр ${photo.time}, ${photo.author ?? (photo.source === 'guest' ? 'гость' : 'фотограф')}${
         picked ? ', выбран' : ''
       }`}
     >
       <span className="im" style={{ backgroundImage: `url(${photo.img})`, backgroundPosition: photo.pos }} />
       {photo.video && <span className="pv">▶</span>}
-      {photo.source === 'guest' && <span className="g">гость</span>}
+      {/* подпись автора: имя есть только у подписанного кадра, остальные гости — «Гость» */}
+      {(photo.author || photo.source === 'guest') && (
+        <span className="au">
+          <span>{photo.author ?? 'Гость'}</span>
+        </span>
+      )}
       {photo.likes > 40 && <span className="lk">♥ {photo.likes}</span>}
       {picked && <span className="sel">✓</span>}
     </button>

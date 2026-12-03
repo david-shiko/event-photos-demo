@@ -36,10 +36,12 @@ export default function Creator() {
   const [videoMb, setVideoMb] = useState(500);
   const [photoMb, setPhotoMb] = useState(25);
   const [originals, setOriginals] = useState(true);
-  /* по умолчанию вечер живёт по ссылке: карта — выбор, а не данность */
+  /* по умолчанию мероприятие живёт по ссылке: карта — выбор, а не данность */
   const [vis, setVis] = useState<'link' | 'map'>('link');
+  /* одноразовая настройка: мероприятие создаётся скрытым с платформы, вернуть показ нельзя */
+  const [plafOff, setPlafOff] = useState(false);
   const [keep, setKeep] = useState(60); // дней хранения
-  /* один вечер — один диск: 4K и оригиналы уезжают на выбранный.
+  /* одно мероприятие — один диск: видео и оригиналы уезжают на выбранный.
      Лимит живёт на диске, поэтому правка отсюда видна и в облаке. */
   const [disk, setDisk] = useState<DiskId>('yandex');
   const { disks, setLimit, connect } = useDisks();
@@ -55,7 +57,7 @@ export default function Creator() {
   const [when, setWhen] = useState({ day: 12, from: 19 * 60, to: 2 * 60 });
   const [pick, setPick] = useState(false);
   const { done, copy } = useCopy();
-  /* точка с карты: держали палец там — вечер встанет туда же */
+  /* точка с карты: держали палец там — мероприятие встанет туда же */
   const [at, setAt] = useState<{ lat: number; lng: number } | null>(null);
 
   useEffect(() => {
@@ -66,7 +68,7 @@ export default function Creator() {
     const near = q.get('near');
     const day = Number((q.get('day') ?? '').split(' ')[0]);
     setF((prev) => ({ ...prev, venue: near && near.trim() ? near : prev.venue }));
-    /* с карты приходит день: вечер встаёт на тот же день, время остаётся демо */
+    /* с карты приходит день: мероприятие встаёт на тот же день, время остаётся демо */
     if (Number.isFinite(day) && day >= 1 && day <= 31) setWhen((w) => ({ ...w, day }));
   }, []);
 
@@ -90,7 +92,7 @@ export default function Creator() {
   const note =
     step === 1 ? (
       <>
-        <b>Четыре поля.</b> Вечер заводится за минуту — до него, а не после. Гости получают ссылку
+        <b>Четыре поля.</b> Мероприятие заводится за минуту — до него, а не после. Гости получают ссылку
         ещё за столом.
       </>
     ) : (
@@ -102,9 +104,9 @@ export default function Creator() {
 
   return (
     <Shell
-      active="Новый вечер"
-      title={step === 2 ? 'Вечер создан' : 'Новый вечер'}
-      caption="Вечер начинается до первого кадра: четыре поля, ссылка с QR — и гости уже знают, куда нести свои."
+      active="Новое мероприятие"
+      title={step === 2 ? 'Мероприятие создано' : 'Новое мероприятие'}
+      caption="Мероприятие начинается до первого кадра: четыре поля, ссылка с QR — и гости уже знают, куда нести свои."
       note={note}
     >
       <div className="top">
@@ -113,7 +115,7 @@ export default function Creator() {
         ) : (
           <Link className="rb" href="/photographer/" aria-label="В кабинет">‹</Link>
         )}
-        <span className="ttl">{step === 2 ? 'Готово' : 'Новый вечер'}</span>
+        <span className="ttl">{step === 2 ? 'Готово' : 'Новое мероприятие'}</span>
         <span className="act">{step === 2 ? '6391' : 'шаг 1 из 2'}</span>
       </div>
 
@@ -126,7 +128,7 @@ export default function Creator() {
                 <input
                   value={f.title}
                   onChange={(e) => setF({ ...f, title: e.target.value })}
-                  aria-label="Название вечера"
+                  aria-label="Название мероприятия"
                 />
               </div>
               <div className="fld">
@@ -148,11 +150,11 @@ export default function Creator() {
                   <span>{dayLabel(when.day)}</span>
                   <b>{timeLabel(when.from, when.to)}</b>
                 </button>
-                <div className="fh">{spanLabel(when.from, when.to)} — длится вечер</div>
+                <div className="fh">{spanLabel(when.from, when.to)} — длится мероприятие</div>
               </div>
 
-              <div className="grp" role="radiogroup" aria-label="Кто видит вечер">
-                <div className="flb">Кто видит вечер</div>
+              <div className="grp" role="radiogroup" aria-label="Кто видит мероприятие">
+                <div className="flb">Кто видит мероприятие</div>
                 <div className="segm">
                   <button
                     role="radio"
@@ -168,9 +170,22 @@ export default function Creator() {
                     className={vis === 'map' ? 'on' : ''}
                     onClick={() => setVis('map')}
                   >
-                    И на карте города
+                    По ссылке и на карте
                   </button>
                 </div>
+              </div>
+
+              {/* скрытие с платформы: один раз при создании, дальше не переключается */}
+              <div className="grp">
+                <button className="accsw" aria-pressed={plafOff} onClick={() => setPlafOff((v) => !v)}>
+                  <span className="l">
+                    <b>Скрыть мероприятие</b>
+                    <span>кадры не отобразятся в профиле фотографа или гостей</span>
+                  </span>
+                  <span className={`tg${plafOff ? ' on' : ''}`}>
+                    <i />
+                  </span>
+                </button>
               </div>
 
               <div className="grp" role="radiogroup" aria-label="Кто может загружать">
@@ -259,7 +274,7 @@ export default function Creator() {
             <div className="ufoot">
               <div className="sum">ссылка и QR — сразу после создания</div>
               <button className="cta" onClick={create}>
-                Создать вечер
+                Создать мероприятие
               </button>
             </div>
           </>
@@ -283,12 +298,12 @@ export default function Creator() {
                     ? `свободная загрузка · видео до ${videoMb} МБ`
                     : ACCESS.find((x) => x.id === access)?.title}
                 </div>
-                <div className="p">4K — на {DISKS.find((d) => d.id === disk)?.title}</div>
+                <div className="p">оригиналы — на {DISKS.find((d) => d.id === disk)?.title}</div>
               </div>
 
               <div className="qbox">
                 <Qr href="/e/demo/?id=mk7f2q" size={132} />
-                <div className="code">код вечера <b>6391</b></div>
+                <div className="code">код мероприятия <b>6391</b></div>
               </div>
 
               <div className="lnk2">{LINK}</div>
@@ -303,7 +318,7 @@ export default function Creator() {
                 <div className="s3">
                   <i>1</i>
                   <div>
-                    <div className="t3">Киньте ссылку в чат вечера</div>
+                    <div className="t3">Киньте ссылку в чат мероприятия</div>
                     <div className="d3">Или покажите QR на входе — гости откроют с телефона.</div>
                   </div>
                 </div>
@@ -317,7 +332,7 @@ export default function Creator() {
                 <div className="s3">
                   <i>3</i>
                   <div>
-                    <div className="t3">Кадры собираются в один вечер</div>
+                    <div className="t3">Кадры собираются в одно мероприятие</div>
                     <div className="d3">По времени съёмки: фото и видео вместе, от вас и от гостей.</div>
                   </div>
                 </div>
@@ -325,7 +340,7 @@ export default function Creator() {
             </div>
 
             <div className="ufoot">
-              <Link className="cta" href="/e/demo/?id=mk7f2q">Открыть вечер</Link>
+              <Link className="cta" href="/e/demo/?id=mk7f2q">Открыть мероприятие</Link>
               {at && vis === 'map' && (
                 <Link className="ghost2" style={{ marginTop: 8 }} href="/?pin=mk7f2q">Показать на карте</Link>
               )}

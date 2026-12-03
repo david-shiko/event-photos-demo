@@ -1,14 +1,14 @@
-// Форма вечера: возврат на карту и настройки загрузки.
+// Форма мероприятия: возврат на карту и настройки загрузки.
 
 import { wideSpot, hitPin, card } from './helpers.mjs';
 import { sleep } from '../../browser.mjs';
 
 export default [
   {
-    name: 'форма вечера: назад ведёт на карту',
+    name: 'форма мероприятия: назад ведёт на карту',
     run: async (h) => {
       await h.go('/');
-      /* создание вечера требует входа: эта проверка не про вход, входим заранее */
+      /* создание мероприятия требует входа: эта проверка не про вход, входим заранее */
       await h.page.evaluate(() =>
         localStorage.setItem('ep.auth', JSON.stringify({ phone: '+7 916 245-08-31', name: 'Давид' })),
       );
@@ -19,7 +19,7 @@ export default [
       await h.hold(spot.x, spot.y, 800);
       await h.waitFor(() => !!document.querySelector('.sheet'), 6000, 'лист создания');
       await h.click(h.page, '.sheet .solo');
-      await h.waitFor(() => /\/new\//.test(location.pathname), 8000, 'форма вечера');
+      await h.waitFor(() => /\/new\//.test(location.pathname), 8000, 'форма мероприятия');
       await h.click(h.page, '.top .rb');
       /* карта после возврата поднимается не мгновенно: ждём пины, а не фиксированную паузу */
       await h.waitFor(() => document.querySelectorAll('.lpin, .lstack').length > 0, 30000, 'пины после возврата');
@@ -29,7 +29,7 @@ export default [
     },
   },
   {
-    name: 'форма вечера: свободная загрузка, лимит в мегабайтах, срок хранения',
+    name: 'форма мероприятия: свободная загрузка, лимит в мегабайтах, срок хранения',
     run: async (h) => {
       await h.go('/new/');
       await h.waitFor(() => !!document.querySelector('.acc'), 15000, 'список «Кто может загружать»');
@@ -40,7 +40,7 @@ export default [
           checked: on('.acc .ar[aria-checked="true"] .t'),
           limits: [...document.querySelectorAll('.alim .stp b')].map((b) => b.textContent?.trim() ?? ''),
           unit: document.querySelectorAll('.alim .segm').length,
-          vis: on('.grp[aria-label="Кто видит вечер"] .segm button[aria-checked="true"]'),
+          vis: on('.grp[aria-label="Кто видит мероприятие"] .segm button[aria-checked="true"]'),
           keep: on('.grp[aria-label="Хранение"] .keep .dwin'),
           forever: document.querySelector('.grp[aria-label="Хранение"] .forever')?.getAttribute('aria-pressed'),
           switches: document.querySelectorAll('.sw[aria-pressed]').length,
@@ -51,7 +51,7 @@ export default [
       h.ok(/Свободная загрузка/.test(s.checked), `по умолчанию выбран не тот вариант: ${s.checked}`);
       h.eq(s.unit, 0, 'переключатель минут и мегабайт остался: лимит только по весу');
       h.eq(s.limits.join(' · '), '500 МБ · 25 МБ', 'лимиты по умолчанию');
-      h.eq(s.vis, 'Только по ссылке', 'видимость вечера по умолчанию');
+      h.eq(s.vis, 'Только по ссылке', 'видимость мероприятия по умолчанию');
       h.eq(s.keep, '60 дней', 'срок хранения по умолчанию');
       h.eq(s.forever, 'false', 'бессрочно включено по умолчанию');
       h.eq(s.switches, 1, 'тумблеров осталось');
@@ -96,7 +96,7 @@ export default [
 
       /* бессрочно — отдельной кнопкой; выбор доезжает до «Готово» */
       await h.click(h.page, '.grp[aria-label="Хранение"] .forever');
-      await h.click(h.page, '.grp[aria-label="Кто видит вечер"] .segm button', 1);
+      await h.click(h.page, '.grp[aria-label="Кто видит мероприятие"] .segm button', 1);
       await h.sleep(250);
       await h.click(h.page, '.ufoot .cta');
       await h.waitFor(() => !!document.querySelector('.okc'), 10000, 'экран «Готово»');
@@ -105,8 +105,8 @@ export default [
       h.ok(/на карте города/.test(made), `видимость не доехала до «Готово»: ${made}`);
       h.ok(/Только приглашённые/.test(made), `кто загружает не доехал до «Готово»: ${made}`);
       const saved = await h.page.evaluate(() => localStorage.getItem('ep.created') ?? '');
-      h.ok(/"onMap":true/.test(saved), `вечер сохранён без карты: ${saved}`);
-      h.ok(/"access":"invited"/.test(saved), `в вечере не записан доступ: ${saved}`);
+      h.ok(/"onMap":true/.test(saved), `мероприятие сохранено без карты: ${saved}`);
+      h.ok(/"access":"invited"/.test(saved), `в мероприятии не записан доступ: ${saved}`);
     },
   },
 ];

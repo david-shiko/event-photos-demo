@@ -1,4 +1,4 @@
-// Пины: размер под палец, удержание создаёт вечер в этой точке.
+// Пины: размер под палец, удержание создаёт мероприятие в этой точке.
 
 import { clearGuest } from './helpers.mjs';
 
@@ -43,10 +43,10 @@ export default [
     },
   },
   {
-    name: 'карта: удержание создаёт вечер ровно в этой точке',
+    name: 'карта: удержание создаёт мероприятие ровно в этой точке',
     run: async (h) => {
       await h.go('/');
-      /* создание вечера требует входа: эта проверка не про вход, входим заранее */
+      /* создание мероприятия требует входа: эта проверка не про вход, входим заранее */
       await h.page.evaluate(() =>
         localStorage.setItem('ep.auth', JSON.stringify({ phone: '+7 916 245-08-31', name: 'Давид' })),
       );
@@ -78,8 +78,8 @@ export default [
       await h.sleep(500);
       h.ok(hold, 'кольцо удержания не появилось — жест не видно');
       const text = await h.page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
-      h.ok(/Новый вечер здесь/.test(text), `лист точки не открылся: ${text.slice(0, 120)}`);
-      h.ok(!(await h.page.$('.pincard')), 'удержание открыло чужой вечер');
+      h.ok(/Новое мероприятие здесь/.test(text), `лист точки не открылся: ${text.slice(0, 120)}`);
+      h.ok(!(await h.page.$('.pincard')), 'удержание открыло чужое мероприятие');
 
       await h.click(h.page, '.sheet .solo');
       await h.sleep(900);
@@ -88,15 +88,15 @@ export default [
       h.ok(/at=/.test(s.url), `точка не передалась в создание: ${s.url}`);
       h.ok(/точка с карты/.test(s.text), 'в форме нет отметки, откуда точка');
 
-      /* по умолчанию вечер живёт по ссылке: чтобы он встал на карту, выбираем это руками */
+      /* по умолчанию мероприятие живёт по ссылке: чтобы он встал на карту, выбираем это руками */
       await h.click(h.page, '.segm button', 1);
       await h.sleep(300);
       await h.click(h.page, '.cta');
       await h.waitFor(() => !!document.querySelector('.okc'), 12000, 'экран «Готово»');
       await h.click(h.page, '.ufoot a.ghost2', 0);
-      await h.waitFor(() => !!document.querySelector('.pincard'), 45000, 'пин созданного вечера');
+      await h.waitFor(() => !!document.querySelector('.pincard'), 45000, 'пин созданного мероприятия');
       const card = await h.page.$eval('.pincard .pt', (el) => el.textContent ?? '');
-      h.ok(/Свадьба Маши и Кости/.test(card), `на карте не тот вечер: ${card}`);
+      h.ok(/Свадьба Маши и Кости/.test(card), `на карте не то мероприятие: ${card}`);
     },
   },
 ];

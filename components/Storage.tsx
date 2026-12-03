@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { plural } from '@/lib/data';
-import { DISKS, gb, type Disk, type DiskId, type DiskSettings } from '@/lib/disk';
+import { DISKS, LIMIT_STEP, gb, type Disk, type DiskId, type DiskSettings } from '@/lib/disk';
 
-/* Настройки хранения вечера: срок, лимит диска и сам диск.
+/* Настройки хранения мероприятия: срок, лимит диска и сам диск.
    Одна сетка с формой: подпись фиксированной ширины, контролы делят остаток. */
 
 const KEEP_FROM = 30;
@@ -83,11 +83,11 @@ export default function StorageRows({
         <div className="flb">Диск</div>
         <div className="keep">
           <span className="stp">
-            <button aria-label="Меньше места на диске" onClick={() => onLimit(limit - 50)}>
+            <button aria-label="Меньше места на диске" onClick={() => onLimit(limit - LIMIT_STEP)}>
               −
             </button>
             <span className="dwin stat">{gb(limit)}</span>
-            <button aria-label="Больше места на диске" onClick={() => onLimit(limit + 50)}>
+            <button aria-label="Больше места на диске" onClick={() => onLimit(limit + LIMIT_STEP)}>
               +
             </button>
           </span>
@@ -117,9 +117,9 @@ export function DiskPick({
 }) {
   return (
     <>
-      <div className="st">Диск вечера</div>
+      <div className="st">Диск мероприятия</div>
 
-      <div className="dpick" role="radiogroup" aria-label="Диск вечера">
+      <div className="dpick" role="radiogroup" aria-label="Диск мероприятия">
         {DISKS.map((d) => {
           const s = settings[d.id];
           return (
@@ -160,7 +160,7 @@ export function ConsentInline({ p }: { p: Disk }) {
       <div className="perm">
         <div className="pr">
           <i>✓</i>
-          <span>Кладём файлы вечеров в папку «{p.folder}»</span>
+          <span>Кладём кадры в папку «{p.folder}»</span>
         </div>
         <div className="pr">
           <i>✓</i>
@@ -192,7 +192,7 @@ export function Consent({ p, onAllow }: { p: Disk; onAllow: () => void }) {
       <div className="perm">
         <div className="pr">
           <i>✓</i>
-          <span>Создаём папку «{p.folder}» и кладём в неё файлы вечеров</span>
+          <span>Создаём папку «{p.folder}» и кладём туда кадры</span>
         </div>
         <div className="pr">
           <i>✓</i>

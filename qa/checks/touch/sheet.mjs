@@ -19,7 +19,7 @@ export default [
         ghost: document.querySelectorAll('.sheet .ghost2').length,
         buttons: document.querySelectorAll('.sheet button').length,
       }));
-      h.ok(/Новый вечер здесь/.test(s.text), `лист создания не тот: ${s.text.slice(0, 80)}`);
+      h.ok(/Новое мероприятие здесь/.test(s.text), `лист создания не тот: ${s.text.slice(0, 80)}`);
       h.ok(!/Отмена/.test(s.text), 'в листе осталась кнопка «Отмена»');
       h.eq(s.ghost, 0, 'лишних кнопок в листе создания');
       h.eq(s.buttons, 1, 'кнопок в листе создания (нужна одна — создать)');

@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { DAYS } from '@/lib/data';
 import Drum from './Drum';
 
-/* Календарь демо: июль 2026, вечера живут с 10 по 16 июля — остальные дни не выбрать.
+/* Календарь демо: июль 2026, мероприятия живут с 10 по 16 июля — остальные дни не выбрать.
    Месяц считаем по-настоящему (первое июля 2026 — среда), чтобы сетка была как у людей. */
 const YEAR = 2026;
 const MONTH = 6; // июль
@@ -35,7 +35,7 @@ export default function CalendarSheet({ a, b, count, onApply, onClose }: Props) 
   });
   /* колесо правит одно поле за раз: «с» или «по», выбранное подсвечено */
   const [active, setActive] = useState<'from' | 'to'>('from');
-  /* месяц листается: стрелками и свайпом по заголовку; вечера живут только в июле */
+  /* месяц листается: стрелками и свайпом по заголовку; мероприятия живут только в июле */
   const [month, setMonth] = useState(MONTH);
   const drag = useRef<{ a: number; id: number; moved: boolean } | null>(null);
   const swipe = useRef<{ id: number; x: number; done: boolean } | null>(null);
@@ -100,7 +100,7 @@ export default function CalendarSheet({ a, b, count, onApply, onClose }: Props) 
   for (let d = 1; d <= daysIn; d++) cells.push({ day: d, date: d });
   while (cells.length % 7) cells.push({ day: -1, date: 0 });
 
-  /* выбрать можно только вечера демо: они все в июле */
+  /* выбрать можно только мероприятия демо: они все в июле */
   const pickable = (d: number) => {
     if (month !== MONTH) return -1;
     const i = DAYS.findIndex((x) => Number(x.label.split(' ')[0]) === d);
@@ -310,7 +310,7 @@ export default function CalendarSheet({ a, b, count, onApply, onClose }: Props) 
         <div className="calhint">тапните два дня или проведите по ним · колесо — любая минута</div>
       ) : (
         <button className="calhint calback" onClick={() => setMonth(MONTH)}>
-          в этом месяце вечеров нет · вернуться в июль
+          в этом месяце мероприятий нет · вернуться в июль
         </button>
       )}
     </div>

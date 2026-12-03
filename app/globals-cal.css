@@ -1,4 +1,4 @@
-/* ---------- колесо и лист «Когда»: общие для карты и формы вечера ---------- */
+/* ---------- колесо и лист «Когда»: общие для карты и формы мероприятия ---------- */
 /* ---------- календарь: те же даты месяцем ---------- */
 .calwrap {
   width: 100%;
@@ -149,6 +149,7 @@
   overscroll-behavior: contain;
   touch-action: pan-y;
   scrollbar-width: none;
+  cursor: grab;
   padding: 0;
   background: radial-gradient(ellipse at center, rgba(232, 243, 236, 0.85) 0%, rgba(232, 243, 236, 0) 72%);
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 26%, #000 74%, transparent);
@@ -175,12 +176,13 @@
 }
 .drum button.on { color: var(--mint-dark); font-size: 21px; font-weight: 700; }
 .drum:focus-visible { outline: 2px solid var(--mint); outline-offset: -2px; border-radius: 12px; }
+.drum:active { cursor: grabbing; }
 .calbtns { display: flex; gap: 8px; margin-top: 10px; }
 .calbtns .cta { flex: 1; height: 42px; border-radius: 12px; font-size: 12.5px; }
 .calbtns .ghost { flex: none; height: 42px; padding: 0 14px; font-size: 12.5px; border-radius: 12px; }
 .calbtns .cta:disabled { opacity: 0.45; cursor: default; }
 .calhint { font-size: 10px; color: #a8a399; text-align: center; margin-top: 7px; }
-/* в июне и августе вечеров нет: вместо подсказки — дорога назад */
+/* в июне и августе мероприятий нет: вместо подсказки — дорога назад */
 .calhint.calback {
   display: block;
   width: 100%;

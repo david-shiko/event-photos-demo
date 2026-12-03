@@ -21,7 +21,7 @@ const reset = async (h) => {
   await h.sleep(600);
 };
 
-/* долгое нажатие по пустому месту — так открывается лист «Новый вечер здесь» */
+/* долгое нажатие по пустому месту — так открывается лист «Новое мероприятие здесь» */
 const holdBlank = async (h) => {
   const spot = await wideSpot(h.page);
   h.ok(!!spot, 'на карте нет свободного места');
@@ -34,7 +34,7 @@ const holdBlank = async (h) => {
 
 export default [
   {
-    name: 'вход: гейт на «Создать вечер здесь» ведёт в лист входа',
+    name: 'вход: гейт на «Создать мероприятие здесь» ведёт в лист входа',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => !!document.querySelector('.mslist'), 45000, 'карта');
@@ -70,7 +70,7 @@ export default [
         };
       });
       h.eq(gate.title, 'Вход', 'гейт открыл не лист входа');
-      h.eq(gate.path, `${h.prefix}/`, 'создание вечера прошло без входа');
+      h.eq(gate.path, `${h.prefix}/`, 'создание мероприятия прошло без входа');
       h.eq(gate.providers, 5, 'на первом шаге не пять провайдеров');
       h.eq(gate.bold, 'Или войти по телефону', 'нет подписи «Или войти по телефону»');
       h.eq(gate.boldAlign, 'center', 'подпись «Или войти по телефону» не по центру');
@@ -97,13 +97,13 @@ export default [
       await h.click(h.page, '.sheet .acta');
       await h.sleep(900);
 
-      /* после входа продолжаем то, что человек уже попросил: форма вечера с его координатами */
+      /* после входа продолжаем то, что человек уже попросил: форма мероприятия с его координатами */
       const after = await h.page.evaluate(() => ({
         path: location.pathname,
         at: new URLSearchParams(location.search).get('at') ?? '',
         sheet: !!document.querySelector('.sheet'),
       }));
-      h.eq(after.path, `${h.prefix}/new/`, 'после входа не открылась форма вечера');
+      h.eq(after.path, `${h.prefix}/new/`, 'после входа не открылась форма мероприятия');
       h.ok(/^\d{2}\.\d+,\d{2}\.\d+$/.test(after.at), `координаты потерялись: ${after.at}`);
       h.eq(after.sheet, false, 'лист входа остался открыт');
     },
@@ -154,7 +154,8 @@ export default [
         ),
         top: Math.round(document.querySelector('.amenu').getBoundingClientRect().top),
       }));
-      h.eq(menu.rows.join(' / '), 'Кабинет / Облако / Выйти', 'строки меню');
+      /* продукт добавил вход в личные данные: строка «Мои данные» — новая, остальные на месте */
+      h.eq(menu.rows.join(' / '), 'Мои данные / Кабинет / Облако / Выйти', 'строки меню');
       h.ok(menu.top > 40 && menu.top < 60, `меню не под кругом: ${menu.top}`);
 
       await h.click(h.page, '.amenu .out');
