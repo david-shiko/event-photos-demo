@@ -60,7 +60,6 @@ export default function LiveMap({
   const [cardWait, setCardWait] = useState(false);
   /* карточка живёт в маркере карты, поэтому её положение задаёт не React, а сама карта */
   const [cardHost, setCardHost] = useState<HTMLDivElement | null>(null);
-  const [below, setBelow] = useState(false);
   const cardMark = useRef<import('maplibre-gl').Marker | null>(null);
   /* кольцо под пальцем, пока идёт удержание */
   const [press, setPress] = useState<{ x: number; y: number } | null>(null);
@@ -122,7 +121,6 @@ export default function LiveMap({
     setPress,
     setRing,
     setCardHost,
-    setBelow,
     setCardWait,
   };
 
@@ -182,7 +180,7 @@ export default function LiveMap({
         createPortal(
           <Link
             key={active.id}
-            className={`pincard ${below ? 'below' : ''}`}
+            className="pincard"
             data-id={active.id}
             href={active.href ?? `/e/${active.id}/`}
             aria-label={`Открыть ${active.title}`}

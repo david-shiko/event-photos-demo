@@ -1,13 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useState } from 'react';
 import Shell from './Shell';
+import Back from './Nav';
 import Qr from './Qr';
 import Sheet from './Sheet';
-import WhenSheet, { dayLabel, spanLabel, timeLabel } from './WhenSheet';
-import StoreSheet from './StoreSheet';
+import WhenSheet, { dayLabel, timeLabel } from './WhenSheet';
 import StorageRows, { Consent, DiskPick } from './Storage';
 import Limits from './Limits';
 import { DISKS, useDisks, type DiskId } from '@/lib/disk';
@@ -28,8 +27,8 @@ type Access = (typeof ACCESS)[number]['id'];
 type Field = 'title' | 'venue';
 
 export default function Creator() {
-  const router = useRouter();
-  const [step, setStep] = useState<1 | 2>(1);
+  /* создание — один шаг: кнопка сразу отдаёт QR-код в листе, отдельного экрана «Готово» нет */
+  const [made, setMade] = useState(false);
   /* кто загружает и сколько принимаем: вместо прежних четырёх тумблеров */
   const [access, setAccess] = useState<Access>('guests');
   /* лимит только по весу: минуты гость не меряет, а мегабайты видит в телефоне */
@@ -48,7 +47,6 @@ export default function Creator() {
   const [pickDisk, setPickDisk] = useState(false);
   const [askDisk, setAskDisk] = useState<DiskId | null>(null);
   const [forever, setForever] = useState(false); // бессрочно: отдельной кнопкой
-  const [pickKeep, setPickKeep] = useState(false);
   const [f, setF] = useState<Record<Field, string>>({
     title: 'Свадьба Маши и Кости',
     venue: 'Лофт «Красный Октябрь»',
@@ -86,43 +84,30 @@ export default function Creator() {
       limits: access === 'guests' ? `видео до ${videoMb} МБ` : '',
       ...(at ?? {}),
     });
-    setStep(2);
+    setMade(true);
   };
 
-  const note =
-    step === 1 ? (
-      <>
-        <b>Четыре поля.</b> Мероприятие заводится за минуту — до него, а не после. Гости получают ссылку
-        ещё за столом.
-      </>
-    ) : (
-      <>
-        <b>Ссылка готова.</b> Её кидают в чат или печатают QR на карточках. Гостям не нужно ничего
-        ставить — они открывают и заливают свои кадры.
-      </>
-    );
+  const note = (
+    <>
+      <b>Четыре поля.</b> Мероприятие заводится за минуту — до него, а не после. Гости получают ссылку
+      ещё за столом.
+    </>
+  );
 
   return (
     <Shell
       active="Новое мероприятие"
-      title={step === 2 ? 'Мероприятие создано' : 'Новое мероприятие'}
+      title="Новое мероприятие"
       caption="Мероприятие начинается до первого кадра: четыре поля, ссылка с QR — и гости уже знают, куда нести свои."
       note={note}
     >
       <div className="top">
-        {step === 1 ? (
-          <button className="rb" onClick={() => router.back()} aria-label="Назад">‹</button>
-        ) : (
-          <Link className="rb" href="/photographer/" aria-label="В кабинет">‹</Link>
-        )}
-        <span className="ttl">{step === 2 ? 'Готово' : 'Новое мероприятие'}</span>
-        <span className="act">{step === 2 ? '6391' : 'шаг 1 из 2'}</span>
+        <Back className="rb" fallback="/photographer/" label="Назад" />
+        <span className="ttl">Новое мероприятие</span>
       </div>
 
       <div className="nv">
-        {step === 1 && (
-          <>
-            <div className="pad">
+        <div className="pad">
               <div className="fld">
                 <div className="flb">Название</div>
                 <input
@@ -150,7 +135,6 @@ export default function Creator() {
                   <span>{dayLabel(when.day)}</span>
                   <b>{timeLabel(when.from, when.to)}</b>
                 </button>
-                <div className="fh">{spanLabel(when.from, when.to)} — длится мероприятие</div>
               </div>
 
               <div className="grp" role="radiogroup" aria-label="Кто видит мероприятие">
@@ -263,7 +247,6 @@ export default function Creator() {
                 forever={forever}
                 onKeep={setKeep}
                 onForever={setForever}
-                onWheel={() => setPickKeep(true)}
                 limit={disks[disk].limit}
                 onLimit={(v) => setLimit(disk, v)}
                 disk={disk}
@@ -277,88 +260,54 @@ export default function Creator() {
                 Создать мероприятие
               </button>
             </div>
-          </>
-        )}
-
-        {step === 2 && (
-          <>
-            <div className="pad">
-              <div className="okc">✓</div>
-              <div className="done">
-                <div className="n">{f.title}</div>
-                <div className="d">
-                  {f.venue} · {dayLabel(when.day)} · {timeLabel(when.from, when.to)}
-                </div>
-                <div className="p">
-                  храним {forever ? 'бессрочно' : `${keep} ${plural(keep, 'день', 'дня', 'дней')}`} ·{' '}
-                  {vis === 'map' ? 'на карте города' : 'только по ссылке'}
-                </div>
-                <div className="p">
-                  {access === 'guests'
-                    ? `свободная загрузка · видео до ${videoMb} МБ`
-                    : ACCESS.find((x) => x.id === access)?.title}
-                </div>
-                <div className="p">оригиналы — на {DISKS.find((d) => d.id === disk)?.title}</div>
-              </div>
-
-              <div className="qbox">
-                <Qr href="/e/demo/?id=mk7f2q" size={132} />
-                <div className="code">код мероприятия <b>6391</b></div>
-              </div>
-
-              <div className="lnk2">{LINK}</div>
-
-              <div className="copyrow">
-                <button className="primary" onClick={() => copy(`https://${LINK}`)}>
-                  {done ? 'Скопировано ✓' : 'Скопировать ссылку'}
-                </button>
-              </div>
-
-              <div className="steps3">
-                <div className="s3">
-                  <i>1</i>
-                  <div>
-                    <div className="t3">Киньте ссылку в чат мероприятия</div>
-                    <div className="d3">Или покажите QR на входе — гости откроют с телефона.</div>
-                  </div>
-                </div>
-                <div className="s3">
-                  <i>2</i>
-                  <div>
-                    <div className="t3">Гости заливают свои кадры</div>
-                    <div className="d3">Без аккаунта, приложения и регистрации.</div>
-                  </div>
-                </div>
-                <div className="s3">
-                  <i>3</i>
-                  <div>
-                    <div className="t3">Кадры собираются в одно мероприятие</div>
-                    <div className="d3">По времени съёмки: фото и видео вместе, от вас и от гостей.</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="ufoot">
-              <Link className="cta" href="/e/demo/?id=mk7f2q">Открыть мероприятие</Link>
-              {at && vis === 'map' && (
-                <Link className="ghost2" style={{ marginTop: 8 }} href="/?pin=mk7f2q">Показать на карте</Link>
-              )}
-              <Link className="ghost2" style={{ marginTop: 8 }} href="/photographer/">В кабинет</Link>
-            </div>
-          </>
-        )}
       </div>
 
-      {pickKeep && (
-        <Sheet onClose={() => setPickKeep(false)}>
-          <StoreSheet
-            keep={keep}
-            onApply={(d) => {
-              setKeep(d);
-              setPickKeep(false);
-            }}
-          />
+      {/* один шаг: «Создать мероприятие» сразу отдаёт QR — гостям его показывают на входе */}
+      {made && (
+        <Sheet className="made" onClose={() => setMade(false)} closeLabel="Закрыть QR">
+          <div className="mkdone">
+            <div className="okc">✓</div>
+            <div className="done">
+              <div className="n">{f.title}</div>
+              <div className="d">
+                {f.venue} · {dayLabel(when.day)} · {timeLabel(when.from, when.to)}
+              </div>
+              <div className="p">
+                храним {forever ? 'бессрочно' : `${keep} ${plural(keep, 'день', 'дня', 'дней')}`} ·{' '}
+                {vis === 'map' ? 'на карте города' : 'только по ссылке'}
+              </div>
+              <div className="p">
+                {access === 'guests'
+                  ? `свободная загрузка · видео до ${videoMb} МБ`
+                  : ACCESS.find((x) => x.id === access)?.title}
+              </div>
+              <div className="p">оригиналы — на {DISKS.find((d) => d.id === disk)?.title}</div>
+            </div>
+
+            <div className="qbox">
+              <Qr href="/e/demo/?id=mk7f2q" size={132} />
+              <div className="code">
+                код мероприятия <b>6391</b>
+              </div>
+            </div>
+
+            <div className="lnk2">{LINK}</div>
+
+            <div className="copyrow">
+              <button className="primary" onClick={() => copy(`https://${LINK}`)}>
+                {done ? 'Скопировано ✓' : 'Скопировать ссылку'}
+              </button>
+            </div>
+          </div>
+
+          <Link className="cta" href="/e/demo/?id=mk7f2q">
+            Открыть мероприятие
+          </Link>
+          {at && vis === 'map' && (
+            <Link className="ghost2" href="/?pin=mk7f2q">
+              Показать на карте
+            </Link>
+          )}
         </Sheet>
       )}
 

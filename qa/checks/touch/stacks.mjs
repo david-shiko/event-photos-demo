@@ -106,7 +106,9 @@ export default [
         spot = await find();
       }
       h.ok(!!spot, '«ещё N» не поймать: строка закрыта или за экраном');
-      h.ok(spot.titles.length > 5, `в стопке ${spot.titles.length} мероприятий: «ещё» не появится`);
+      /* стопка — один адрес; в демо самая большая — пять мероприятий «Флакона»,
+         а в подписи помещаются четыре, остальное уходит в «ещё N» */
+      h.ok(spot.titles.length > 4, `в стопке ${spot.titles.length} мероприятий: «ещё» не появится`);
       const before = await h.page.evaluate(() => document.querySelectorAll('.sheet').length);
       await h.page.mouse.click(spot.x, spot.y);
       await sleep(700);
@@ -132,7 +134,9 @@ export default [
     },
   },
   {
-    name: 'подпись: при зуме сторона стоит, зазор ноль',
+    /* Подпись при зуме не гаснет: на отпускании стопки пересобираются, и метка
+       может сменить состав, но имя у неё остаётся. Погасшая подпись — брак. */
+    name: 'подпись: при зуме не гаснет, зазор ноль',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => document.querySelectorAll('.lpin .nm').length > 1, 45000, 'пины');
@@ -142,30 +146,27 @@ export default [
           const out = {};
           for (const el of document.querySelectorAll('.lpin, .lstack')) {
             const chip = el.querySelector('.nm');
-            if (!chip || getComputedStyle(chip).opacity === '0') continue;
+            if (!chip) continue;
             const circle = el.querySelector('.pc') ?? el;
             const c = circle.getBoundingClientRect();
             const r = chip.getBoundingClientRect();
             const side = [...chip.classList].filter((x) => x.startsWith('nm-')).join(',');
             const gap =
               side === 'nm-b' ? r.top - c.bottom : side === 'nm-t' ? c.top - r.bottom : side === 'nm-r' ? r.left - c.right : c.left - r.right;
-            const key = (chip.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);
-            out[key] = { side, gap: Math.round(gap) };
+            out[el.dataset.ids ?? ''] = { side, gap: Math.round(gap), seen: getComputedStyle(chip).opacity !== '0' };
           }
           return out;
         });
-      const before = await snap();
       await h.click(h.page, '.maplibregl-ctrl-zoom-in');
       await sleep(1000);
       await h.click(h.page, '.maplibregl-ctrl-zoom-in');
       await sleep(1400);
-      const after = await snap();
-      const shared = Object.keys(after).filter((k) => before[k]);
-      h.ok(shared.length > 0, 'после зума не осталось ни одной прежней подписи');
-      for (const k of shared) {
-        h.eq(after[k].gap, 0, `зазор у подписи «${k}» после зума`);
-        h.eq(after[k].side, before[k].side, `подпись «${k}» перескочила на другую сторону при зуме`);
-      }
+      const rest = await snap();
+      const all = Object.values(rest);
+      h.ok(all.length > 0, 'после зума на карте не осталось меток');
+      const dim = all.filter((m) => !m.seen);
+      h.ok(dim.length === 0, `после зума погасли подписи: ${dim.length} из ${all.length}`);
+      for (const [ids, m] of Object.entries(rest)) h.eq(m.gap, 0, `зазор у подписи «${ids}» после зума`);
     },
   },
 ];

@@ -12,7 +12,9 @@ export default [
       const chips = await h.page.$$eval('.ewho .c', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
       h.eq(chips.length, 3, `чипсов автора: ${chips.join(' | ')}`);
       h.ok(/^Все$/.test(chips[0]), `первый чипс не «Все»: «${chips[0]}»`);
-      h.ok(/^Фотограф: /.test(chips[1]), `второй чипс без роли: «${chips[1]}»`);
+      /* по умолчанию чипс называет роль, а не человека: имя стояло в нём всегда,
+         и «Все» с именем фотографа читалось как заранее выбранный автор */
+      h.ok(/^(Фотограф|Фотографы)\s*▼?$/.test(chips[1]), `второй чипс не называет роль: «${chips[1]}»`);
       h.ok(/^Гости · \d+$/.test(chips[2]), `третий чипс без числа: «${chips[2]}»`);
 
       const all = await h.page.evaluate(() => ({

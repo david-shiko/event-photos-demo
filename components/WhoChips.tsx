@@ -12,14 +12,12 @@ type Author = { name: string; count: number };
 
 export default function WhoChips({
   authors,
-  pro,
   all,
   guests,
   who,
   onPick,
 }: {
   authors: Author[];
-  pro: string;
   all: number;
   guests: number;
   who: Who;
@@ -40,8 +38,14 @@ export default function WhoChips({
 
   const named = authors.find((a) => a.name === who);
   const mine = who !== 'all' && who !== 'guests';
-  /* у фотографа имя с ролью: по одному имени непонятно, он ли снимал мероприятие */
-  const label = named && named.name !== pro ? named.name : `Фотограф: ${pro}`;
+  /* По умолчанию чипс называет роль, а не человека: «Фотограф: Анна Смирнова»
+     читалась как заранее выбранный автор, хотя открыт фильтр «Все».
+     Имя появляется, только когда автора выбрали руками. */
+  const label = mine
+    ? `Фотограф: ${named?.name ?? ''}`
+    : authors.length > 1
+      ? 'Фотографы'
+      : 'Фотограф';
 
   const pick = (w: Who) => {
     setOpen(false);

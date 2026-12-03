@@ -3,19 +3,14 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AuthSheet from '@/components/AuthSheet';
+import Back from '@/components/Nav';
 import DiskMark from '@/components/DiskMark';
 import Shell from '@/components/Shell';
+import StepField from '@/components/StepField';
 import { useAuth } from '@/lib/auth';
 import { ConsentInline } from '@/components/Storage';
 import { plural } from '@/lib/data';
-import {
-  DISKS,
-  LIMIT_STEP,
-  gb,
-  useDisks,
-  type Disk,
-  type DiskId,
-} from '@/lib/disk';
+import { DISKS, LIMIT_FROM, LIMIT_TO, LIMIT_STEP, gb, useDisks, type Disk, type DiskId } from '@/lib/disk';
 /* строки-степперы и паддинг — те же, что в форме мероприятия: одна сетка на два экрана */
 import '../new/new.css';
 import '../new/new-settings.css';
@@ -27,15 +22,17 @@ function LimitRow({ d, limit, onLimit }: { d: Disk; limit: number; onLimit: (v: 
     <div className="plim">
       <span className="flb">Лимит</span>
       <div className="pctrl">
-        <span className="stp">
-          <button aria-label={`Меньше лимита ${d.title}`} onClick={() => onLimit(limit - LIMIT_STEP)}>
-            −
-          </button>
-          <span className="dwin stat">{gb(limit)}</span>
-          <button aria-label={`Больше лимита ${d.title}`} onClick={() => onLimit(limit + LIMIT_STEP)}>
-            +
-          </button>
-        </span>
+        <StepField
+          value={limit}
+          min={LIMIT_FROM}
+          max={LIMIT_TO}
+          step={LIMIT_STEP}
+          text={gb(limit)}
+          minus={`Меньше лимита ${d.title}`}
+          plus={`Больше лимита ${d.title}`}
+          label={`Лимит ${d.title}, ГБ`}
+          onChange={onLimit}
+        />
       </div>
     </div>
   );
@@ -46,6 +43,9 @@ export default function Page() {
   const { disks, setLimit, connect, disconnect } = useDisks();
   const { auth, signIn } = useAuth();
   const [open, setOpen] = useState<DiskId | null>(null);
+  /* отключение диска спрашивает подтверждение: без него один тап молча
+     прекращал выгрузку, и об этом узнавали только по пропавшим кадрам */
+  const [offAsk, setOffAsk] = useState<DiskId | null>(null);
   /* подключение диска — действие аккаунта: без входа сначала лист входа,
      после кода подключение продолжается само */
   const [gate, setGate] = useState<DiskId | null>(null);
@@ -65,9 +65,7 @@ export default function Page() {
       }
     >
       <div className="top">
-        <button className="rb" onClick={() => router.back()} aria-label="Назад">
-          ‹
-        </button>
+        <Back className="rb" fallback="/photographer/" label="Назад" />
         <span className="ttl">Облако</span>
         <span className="act">
           {connected.length ? `${connected.length} ${plural(connected.length, 'диск', 'диска', 'дисков')}` : 'нет диска'}
@@ -97,7 +95,7 @@ export default function Page() {
                       <>
                         <button
                           className="poff"
-                          onClick={() => disconnect(d.id)}
+                          onClick={() => setOffAsk(d.id)}
                           aria-label={`Отключить ${d.title}`}
                           title="Отключить диск"
                         >
@@ -167,6 +165,33 @@ export default function Page() {
           </button>
         </div>
       </div>
+
+      {offAsk && (
+        <div className="modal">
+          <button className="scrim" onClick={() => setOffAsk(null)} aria-label="Закрыть" />
+          <div className="box">
+            <b>Отключить {DISKS.find((x) => x.id === offAsk)?.title}?</b>
+            <p>
+              Новые кадры перестанут уезжать на этот диск. Уже загруженное останется там же — мы
+              ничего не удаляем.
+            </p>
+            <div className="acts">
+              <button className="no" onClick={() => setOffAsk(null)}>
+                Оставить
+              </button>
+              <button
+                className="yes"
+                onClick={() => {
+                  disconnect(offAsk);
+                  setOffAsk(null);
+                }}
+              >
+                Отключить
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* вход на действии: закрыл лист — диск не подключён, ничего не поменялось */}
       {gate && (

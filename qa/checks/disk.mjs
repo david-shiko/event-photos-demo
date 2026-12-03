@@ -81,7 +81,18 @@ export default [
       await h.waitFor(() => !!document.querySelector('.dk .prov'), 15000, 'экран «Облако»');
       await reset(h);
 
+      /* отключение спрашивает подтверждение: один тап молча прекращал выгрузку */
       await h.click(h.page, '.dk .prov:nth-child(3) .poff');
+      await h.waitFor(() => !!document.querySelector('.modal .acts .yes'), 4000, 'подтверждение отключения');
+      const ask = await h.page.evaluate(() => document.querySelector('.modal .box')?.innerText.replace(/\s+/g, ' ').trim() ?? '');
+      h.ok(/Отключить/.test(ask), `в подтверждении нет вопроса: «${ask}»`);
+      /* «Оставить» ничего не меняет */
+      await h.click(h.page, '.modal .acts .no');
+      await h.sleep(250);
+      h.eq(await h.page.$$eval('.dk .prov .poff', (els) => els.length), 3, '«Оставить» всё-таки отключило диск');
+      await h.click(h.page, '.dk .prov:nth-child(3) .poff');
+      await h.waitFor(() => !!document.querySelector('.modal .acts .yes'), 4000, 'подтверждение отключения');
+      await h.click(h.page, '.modal .acts .yes');
       await h.sleep(350);
       const off = await h.page.evaluate(() => {
         const card = document.querySelectorAll('.dk .prov')[2];
@@ -238,8 +249,8 @@ export default [
       h.eq(after, 'Google Drive', 'выбор диска не доехал до строки');
 
       await h.click(h.page, '.ufoot .cta');
-      await h.waitFor(() => !!document.querySelector('.okc'), 10000, 'экран «Готово»');
-      const done = await h.page.evaluate(() => document.querySelector('.nv .done')?.innerText ?? '');
+      await h.waitFor(() => !!document.querySelector('.sheet .okc'), 10000, 'лист с QR');
+      const done = await h.page.evaluate(() => document.querySelector('.sheet .done')?.innerText ?? '');
       h.ok(/оригиналы — на Google Drive/.test(done), `диск не доехал до «Готово»: ${done}`);
     },
   },

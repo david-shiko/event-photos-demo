@@ -16,8 +16,7 @@
     "next": "latest",
     "qrcode": "^1.5.4",
     "react": "latest",
-    "react-dom": "latest",
-    "supercluster": "^9.1.0"
+    "react-dom": "latest"
   },
   "devDependencies": {
     "@types/node": "latest",

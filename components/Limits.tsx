@@ -1,5 +1,7 @@
 'use client';
 
+import StepField from './StepField';
+
 /* Лимиты гостя живут под вариантом «Свободная загрузка»: только вес файла,
    минуты гость не меряет, а мегабайты видит в телефоне. */
 export default function Limits({
@@ -22,32 +24,32 @@ export default function Limits({
 
       <div className="lrow">
         <span>Видео до</span>
-        <span className="stp">
-          <button aria-label="Меньше видео" onClick={() => onVideo(Math.max(50, videoMb - 50))}>
-            −
-          </button>
-          <b>{videoMb} МБ</b>
-          <button aria-label="Больше видео" onClick={() => onVideo(Math.min(2000, videoMb + 50))}>
-            +
-          </button>
-        </span>
+        <StepField
+          value={videoMb}
+          min={50}
+          max={2000}
+          step={50}
+          text={`${videoMb} МБ`}
+          minus="Меньше видео"
+          plus="Больше видео"
+          label="Видео до, МБ"
+          onChange={onVideo}
+        />
       </div>
 
       <div className="lrow">
         <span>Фото до</span>
-        <span className="stp">
-          <button aria-label="Меньше фото" onClick={() => onPhoto(Math.max(5, photoMb - 5))}>
-            −
-          </button>
-          <b>{photoMb} МБ</b>
-          <button aria-label="Больше фото" onClick={() => onPhoto(Math.min(50, photoMb + 5))}>
-            +
-          </button>
-        </span>
-      </div>
-
-      <div className="lhint">
-        Больше {videoMb} МБ — гость увидит отказ до загрузки, а не через час ожидания.
+        <StepField
+          value={photoMb}
+          min={5}
+          max={50}
+          step={5}
+          text={`${photoMb} МБ`}
+          minus="Меньше фото"
+          plus="Больше фото"
+          label="Фото до, МБ"
+          onChange={onPhoto}
+        />
       </div>
     </div>
   );

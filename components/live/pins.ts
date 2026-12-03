@@ -1,4 +1,3 @@
-import Supercluster from 'supercluster';
 import type { MapEvent } from '@/lib/data';
 import { carryChip, mapName, placeNames, shrinkChip, stackList, STACK_NAMES, type LabelsEnv } from './chips';
 import type { MapBase, Ref } from './mapcore';
@@ -19,11 +18,10 @@ export type PinsEnv = MapBase &
     activeId: string | null;
     open: boolean;
     setCardHost: (host: HTMLDivElement | null) => void;
-    setBelow: (v: boolean) => void;
   };
 
-/* два и больше мероприятий в одном пятне — стопка (design.md §3.5).
-   Одиночный пин из кластера прятал соседей: их не было видно и некуда нажать. */
+/* один адрес — одна метка. Два и больше мероприятия на адресе — стопка со счётчиком:
+   одиночный пин из такой пары прятал соседа, его не было видно и некуда нажать. */
 const STACK_MIN = 2;
 
 /* пин растёт с зумом: на общем плане города он 48, на близком — 78.
@@ -56,47 +54,38 @@ export const syncPins = (env: PinsEnv) => {
     }
     const merged = [...byVenue.values()].map(spread);
 
-    /* группировку считает supercluster — тот движок, что MapLibre держит внутри.
-       Свой обход пикселей умел залипать: стопка не раскрывалась при зуме. */
-    /* Группировка живёт по целым уровням зума, дробных supercluster не знает.
-       Радиус считаем от того же уровня, а не от дробного зума: пока радиус рос
-       внутри уровня, две близкие точки слипались на его середине и распадались
-       на краю — при зуме это читалось как «кластер мигает». Размер пина
-       остаётся плавным: он ничего не группирует. */
-    const level = Math.max(0, Math.round(m.getZoom()));
-    /* радиус — пин на входе в уровень: пара, которая на входе ещё слипается,
-       остаётся стопкой, а разошедшаяся — двумя пинами. К концу уровня пины
-       подрастают и могут соприкоснуться на пару пикселей — это меньшее зло,
-       чем лишняя стопка там, где мероприятия уже стоят порознь. */
-    const index = new Supercluster<{ ids: string[] }, { ids: string[] }>({
-      radius: Math.max(58, PIN(level)),
-      maxZoom: 14,
-      /* копия обязательна: reduce мутирует аккумулятор, а он же — массив точки */
-      map: (p) => ({ ids: [...p.ids] }),
-      reduce: (acc, p) => {
-        acc.ids = acc.ids.concat(p.ids);
-      },
-    });
-    index.load(
-      merged.map((g) => ({
-        type: 'Feature' as const,
-        properties: { ids: g.items.map((i) => i.id) },
-        geometry: { type: 'Point' as const, coordinates: [g.lng, g.lat] },
-      })),
-    );
-
-    /* зум наружу: по нему меряют размер пина и отлаживают кластеры */
-    if (env.box.current) env.box.current.dataset.zoom = m.getZoom().toFixed(2);
-
-    const byId = new Map(env.events.map((e) => [e.id, e]));
-    const shown = index.getClusters([-180, -85, 180, 85], level);
-    const next: Group[] = shown.map((f) => {
-      const ids = f.properties.ids ?? [];
-      const items = ids.map((id) => byId.get(id)).filter((e): e is MapEvent => !!e);
-      const [lng, lat] = f.geometry.coordinates;
-      return { items, lng, lat };
-    });
+    /* Стопка — это когда пины физически накрывают друг друга: центр одного
+       попадает внутрь кружка соседа. Тогда второй пин не видно и не нажать,
+       и честнее показать стопку со счётчиком. Стоит площадкам разойтись —
+       хотя бы на радиус пина, — они снова два отдельных пина. Прежний радиус
+       в 58 px склеивал площадки, которые на экране стояли порознь: у Зарядья
+       и на Солянке это читалось как «пины пропали». */
+    const step = PIN(m.getZoom()) / 2;
+    const pts = merged.map((g) => ({ g, p: m.project([g.lng, g.lat]) }));
+    const taken = new Array(pts.length).fill(false);
+    const next: Group[] = [];
+    for (let i = 0; i < pts.length; i += 1) {
+      if (taken[i]) continue;
+      taken[i] = true;
+      const items = [...pts[i].g.items];
+      let lng = pts[i].g.lng;
+      let lat = pts[i].g.lat;
+      let n = 1;
+      for (let j = i + 1; j < pts.length; j += 1) {
+        if (taken[j]) continue;
+        if (Math.hypot(pts[i].p.x - pts[j].p.x, pts[i].p.y - pts[j].p.y) > step) continue;
+        taken[j] = true;
+        items.push(...pts[j].g.items);
+        lng += pts[j].g.lng;
+        lat += pts[j].g.lat;
+        n += 1;
+      }
+      next.push({ items, lng: lng / n, lat: lat / n });
+    }
     env.groups.current = next;
+
+    /* зум наружу: по нему меряют размер пина и отлаживают карту */
+    if (env.box.current) env.box.current.dataset.zoom = m.getZoom().toFixed(2);
 
     const keys = new Set(next.map((g) => g.items.map((i) => i.id).sort().join('+')));
     /* снятые плашки — на склад: подпись переезжает на метку того же мероприятия */
@@ -184,30 +173,39 @@ export const syncPins = (env: PinsEnv) => {
   };
 
   sync();
-  /* плотность стопок зависит от зума: без пересчёта стопка не раскрывается.
-     Карта создаётся в другом эффекте, поэтому вешаем обработчик и сразу,
-     и по её готовности — сработает первый. */
-  const onZoom = () => sync();
-  /* Карта выглядит одинаково и с пальцами на экране, и после того, как их убрали:
-     группы, размер пина и стороны подписей считаем на каждом кадре жеста.
-     Раньше подписи ставились только на moveend — и после отпускания всё прыгало. */
+  /* Пин растёт с зумом плавно, а подписи расставляем только на конце жеста.
+     Раньше раскладка считалась на каждом кадре: размер пина и перекрытия менялись
+     непрерывно, плашка перескакивала через порог и гасла-возвращалась — это и было
+     мигание. Сторона подписи от зума не зависит, поэтому терять нечего. */
+  const scale = () => {
+    const m = env.map.current;
+    if (!m) return;
+    if (env.box.current) env.box.current.dataset.zoom = m.getZoom().toFixed(2);
+    const size = `${PIN(m.getZoom())}px`;
+    env.pins.current.forEach((mk) => mk.getElement().style.setProperty('--pin', size));
+  };
   let frame = 0;
-  const live = () => {
+  const onZoom = () => {
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      sync();
+      scale();
     });
+  };
+  const settle = () => {
+    scale();
+    /* Расстояние между пинами в пикселях меняется с зумом: на конце жеста
+       пересобираем стопки — один раз, а не на каждом кадре. */
+    sync();
   };
   let hooked = false;
   const attach = () => {
     const mm = env.map.current;
     if (!mm || hooked) return;
-    mm.on('zoomend', onZoom);
-    mm.on('zoom', live);
-    /* панорама тоже двигает подписи: край экрана и соседи меняются по ходу жеста */
-    mm.on('move', live);
-    mm.on('moveend', onZoom);
+    mm.on('zoom', onZoom);
+    mm.on('zoomend', settle);
+    mm.on('moveend', settle);
+    mm.on('resize', settle);
     hooked = true;
   };
   const onReady = () => {
@@ -221,10 +219,10 @@ export const syncPins = (env: PinsEnv) => {
     window.removeEventListener('lmap-ready', onReady);
     cancelAnimationFrame(frame);
     if (hooked) {
-      env.map.current?.off('zoomend', onZoom);
-      env.map.current?.off('zoom', live);
-      env.map.current?.off('move', live);
-      env.map.current?.off('moveend', onZoom);
+      env.map.current?.off('zoom', onZoom);
+      env.map.current?.off('zoomend', settle);
+      env.map.current?.off('moveend', settle);
+      env.map.current?.off('resize', settle);
     }
   };
 };
@@ -241,8 +239,7 @@ export const markActive = (env: PinsEnv) => {
 };
 
 /* карточка — маркер карты: её двигает та же трансформация, что и пин,
-   иначе она отстаёт от пина на кадр и «плывёт» при панораме.
-   Сторону (над пином или под ним) пересчитываем только в конце жеста. */
+   иначе она отстаёт от пина на кадр и «плывёт» при панораме. */
 export const syncCard = (env: PinsEnv) => {
   const m = env.map.current;
   const L = env.lib.current;
@@ -279,11 +276,10 @@ export const syncCard = (env: PinsEnv) => {
 
   const place = () => {
     const r = PIN(m.getZoom()) / 2 + 8;
-    const p = m.project([e.lng, e.lat]);
-    /* у верхнего края места над пином нет — карточка идёт под него */
-    const down = p.y < 210;
-    mark.setOffset([0, down ? r : -r]);
-    env.setBelow(down);
+    /* Карточка всегда над пином. Под пином она читалась как второй маркер и
+       спорила с панелью времени; если пину у верхнего края не хватает места,
+       камера сама опускает его в центр (focusActive). */
+    mark.setOffset([0, -r]);
     shift();
   };
 

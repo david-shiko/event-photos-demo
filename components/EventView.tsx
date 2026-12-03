@@ -10,7 +10,6 @@ import EventSections from './EventSections';
 import WhoChips, { type Who } from './WhoChips';
 import {
   DAYS,
-  PRO,
   authorsOf,
   clockMinutes,
   eventFor,
@@ -225,7 +224,11 @@ export default function EventView({ id }: { id: string }) {
         <Back className="rb" fallback="/" label="Назад" />
         <span className="sp" />
         <Link className="up" href={`/u/?e=${event.id}`}>
-          <i>↑</i> Загрузить
+          {/* стрелка рисунком: глиф «↑» в строке стоит ниже середины кнопки */}
+          <svg viewBox="0 0 11 13" width="11" height="13" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5.5 12V1.7M1.7 5.5 5.5 1.7l3.8 3.8" />
+          </svg>
+          Загрузить
         </Link>
         <button className="qr" onClick={() => setSheet(true)} aria-label="Ссылка и QR">
           QR
@@ -274,7 +277,6 @@ export default function EventView({ id }: { id: string }) {
         {/* строка авторов: кадры идут за ней, поэтому фильтр стоит над первым моментом */}
         <WhoChips
           authors={authors}
-          pro={PRO}
           all={visible.length}
           guests={unsigned}
           who={who}

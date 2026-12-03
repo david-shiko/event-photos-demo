@@ -40,7 +40,7 @@
 .pincard {
   position: absolute;
   z-index: 600;
-  /* низ карточки — на точке маркера; под пином (below) — наоборот, верх */
+  /* низ карточки — на точке маркера: карточка всегда над пином */
   left: 0;
   bottom: 0;
   width: 252px;
@@ -58,7 +58,6 @@
   border-radius: 14px;
   box-shadow: 0 14px 34px rgba(20, 18, 14, 0.24);
 }
-.pincard.below { top: 0; bottom: auto; }
 .pincard .tail {
   position: absolute;
   /* хвостик смотрит в пин даже когда карточка сдвинута внутрь экрана */
@@ -71,13 +70,6 @@
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   transform: rotate(45deg);
-}
-.pincard.below .tail {
-  top: -6px;
-  bottom: auto;
-  border: 0;
-  border-left: 1px solid var(--line);
-  border-top: 1px solid var(--line);
 }
 .pincard .pt { font-size: 14px; font-weight: 650; letter-spacing: -0.01em; padding-right: 18px; }
 .pincard .pl { font-size: 10.5px; color: var(--mut); margin-top: 3px; }

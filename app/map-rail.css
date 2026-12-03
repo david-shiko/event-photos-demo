@@ -200,9 +200,10 @@
   border-radius: 4px;
   background: var(--mint-track);
 }
-/* часовые деления: одно деление — час, поэтому окно в 5 часов читается как пять клеток */
-.rbar::after,
-.rfill::after {
+/* часовые деления — только на невыбранной части ленты: одно деление — час,
+   поэтому окно в 5 часов читается как пять клеток. Выбранный промежуток
+   залит одним цветом: насечки внутри него превращали полосу в штриховку. */
+.rbar::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -210,13 +211,6 @@
   background-image: repeating-linear-gradient(
     to right,
     rgba(35, 104, 75, 0.22) 0 1px,
-    transparent 1px var(--h, 4.17%)
-  );
-}
-.rfill::after {
-  background-image: repeating-linear-gradient(
-    to right,
-    rgba(255, 255, 255, 0.42) 0 1px,
     transparent 1px var(--h, 4.17%)
   );
 }

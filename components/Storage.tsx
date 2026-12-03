@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { plural } from '@/lib/data';
-import { DISKS, LIMIT_STEP, gb, type Disk, type DiskId, type DiskSettings } from '@/lib/disk';
+import StepField from './StepField';
+import { DISKS, LIMIT_FROM, LIMIT_TO, LIMIT_STEP, gb, type Disk, type DiskId, type DiskSettings } from '@/lib/disk';
 
 /* Настройки хранения мероприятия: срок, лимит диска и сам диск.
    Одна сетка с формой: подпись фиксированной ширины, контролы делят остаток. */
@@ -16,7 +17,6 @@ type Props = {
   forever: boolean;
   onKeep: (days: number) => void;
   onForever: (v: boolean) => void;
-  onWheel: () => void;
   disk: DiskId;
   limit: number;
   onLimit: (gb: number) => void;
@@ -28,7 +28,6 @@ export default function StorageRows({
   forever,
   onKeep,
   onForever,
-  onWheel,
   disk,
   limit,
   onLimit,
@@ -41,38 +40,21 @@ export default function StorageRows({
       <div className="grp strow" aria-label="Хранение">
         <div className="flb">Срок хранения</div>
         <div className="keep">
-          <span className={`stp ${forever ? 'off' : ''}`}>
-            <button
-              aria-label="Меньше дней"
-              disabled={forever}
-              onClick={() => {
-                onForever(false);
-                onKeep(Math.max(KEEP_FROM, keep - KEEP_STEP));
-              }}
-            >
-              −
-            </button>
-            <button
-              className="dwin"
-              aria-label="Выбрать срок хранения"
-              onClick={() => {
-                onForever(false);
-                onWheel();
-              }}
-            >
-              {forever ? '—' : `${keep} ${plural(keep, 'день', 'дня', 'дней')}`}
-            </button>
-            <button
-              aria-label="Больше дней"
-              disabled={forever}
-              onClick={() => {
-                onForever(false);
-                onKeep(Math.min(KEEP_TO, keep + KEEP_STEP));
-              }}
-            >
-              +
-            </button>
-          </span>
+          <StepField
+            value={keep}
+            min={KEEP_FROM}
+            max={KEEP_TO}
+            step={KEEP_STEP}
+            off={forever}
+            text={forever ? '—' : `${keep} ${plural(keep, 'день', 'дня', 'дней')}`}
+            minus="Меньше дней"
+            plus="Больше дней"
+            label="Срок хранения, дней"
+            onChange={(v) => {
+              onForever(false);
+              onKeep(v);
+            }}
+          />
           <button className={`forever ${forever ? 'on' : ''}`} aria-pressed={forever} onClick={() => onForever(!forever)}>
             Бессрочно
           </button>
@@ -82,15 +64,17 @@ export default function StorageRows({
       <div className="grp strow" aria-label="Диск">
         <div className="flb">Диск</div>
         <div className="keep">
-          <span className="stp">
-            <button aria-label="Меньше места на диске" onClick={() => onLimit(limit - LIMIT_STEP)}>
-              −
-            </button>
-            <span className="dwin stat">{gb(limit)}</span>
-            <button aria-label="Больше места на диске" onClick={() => onLimit(limit + LIMIT_STEP)}>
-              +
-            </button>
-          </span>
+          <StepField
+            value={limit}
+            min={LIMIT_FROM}
+            max={LIMIT_TO}
+            step={LIMIT_STEP}
+            text={gb(limit)}
+            minus="Меньше места на диске"
+            plus="Больше места на диске"
+            label="Лимит диска, ГБ"
+            onChange={onLimit}
+          />
           <button className="dbtn" onClick={onPickDisk} aria-label="Выбрать диск">
             <span>{d.title}</span>
             <i>›</i>

@@ -50,8 +50,8 @@ export default [
       h.ok(/15 июля/.test(after) && /19:00–22:00/.test(after), `выбор не вернулся в форму: ${after}`);
 
       await h.click(h.page, '.ufoot .cta');
-      await h.waitFor(() => !!document.querySelector('.okc'), 10000, 'экран «Готово»');
-      const done = await h.page.evaluate(() => document.querySelector('.nv .done')?.innerText ?? '');
+      await h.waitFor(() => !!document.querySelector('.sheet .okc'), 10000, 'лист с QR');
+      const done = await h.page.evaluate(() => document.querySelector('.sheet .done')?.innerText ?? '');
       h.ok(/15 июля/.test(done), `в созданном мероприятии другой день: ${done}`);
       h.ok(/19:00–22:00/.test(done), `в созданном мероприятии другое время: ${done}`);
     },

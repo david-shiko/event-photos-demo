@@ -4,7 +4,8 @@ import { useState } from 'react';
 import Shell from './Shell';
 import Back from './Nav';
 import { eventFor, people, plural } from '@/lib/data';
-import { guestsOf } from '@/lib/guests';
+import { guestFrames, guestsOf } from '@/lib/guests';
+import GuestSheet from './GuestSheet';
 import '@/app/guests.css';
 
 type Tab = 'all' | 'named' | 'anon';
@@ -13,12 +14,20 @@ type Tab = 'all' | 'named' | 'anon';
    Счётчик в шапке ведёт сюда — цифра и список не расходятся: одна точка правды, event.sources. */
 export default function Guests({ id }: { id: string }) {
   const event = eventFor(id);
-  const list = guestsOf(id, event.sources);
+  /* кадры гостей — настоящие гостевые кадры мероприятия: лист гостя показывает те же,
+     из которых сложилось число в строке */
+  const shots = event.photos.filter((p) => p.source === 'guest');
+  const list = guestsOf(id, event.sources, shots);
+  const chunks = guestFrames(shots, Math.max(1, event.sources), id);
   const named = list.filter((g) => g.named).length;
   const [tab, setTab] = useState<Tab>('all');
+  /* чей лист открыт: индекс в полном списке, чтобы вкладка не меняла смысл числа */
+  const [open, setOpen] = useState<number | null>(null);
 
   /* вкладки режут один и тот же список: «все» — сумма двух остальных */
-  const rows = tab === 'all' ? list : list.filter((g) => (tab === 'named' ? g.named : !g.named));
+  const rows = list
+    .map((g, i) => ({ g, i }))
+    .filter(({ g }) => (tab === 'all' ? true : tab === 'named' ? g.named : !g.named));
 
   return (
     <Shell
@@ -66,8 +75,14 @@ export default function Guests({ id }: { id: string }) {
       </div>
 
       <div className="glist">
-        {rows.map((g) => (
-          <div className={`grow${g.named ? '' : ' anon'}`} key={g.id}>
+        {rows.map(({ g, i }) => (
+          <button
+            type="button"
+            className={`grow${g.named ? '' : ' anon'}`}
+            key={g.id}
+            onClick={() => setOpen(i)}
+            aria-label={`Кадры гостя ${g.named ? g.name : 'без имени'}`}
+          >
             <span className="gav" aria-hidden="true">
               {g.named ? g.initials : '·'}
             </span>
@@ -77,9 +92,16 @@ export default function Guests({ id }: { id: string }) {
                 {g.time} · {g.frames} {plural(g.frames, 'кадр', 'кадра', 'кадров')}
               </i>
             </span>
-          </div>
+            <span className="gch" aria-hidden="true">
+              ›
+            </span>
+          </button>
         ))}
       </div>
+
+      {open !== null && (
+        <GuestSheet guest={list[open]} photos={chunks[open] ?? []} onClose={() => setOpen(null)} />
+      )}
     </Shell>
   );
 }

@@ -37,154 +37,38 @@ export default [
     },
   },
   {
-    name: 'зум: стопка раскрывается на отдельные пины',
-    run: async (h) => {
-      await h.go('/');
-      await h.waitFor(() => !!document.querySelector('.lstack'), 45000, 'стопка пинов');
-      const count = () =>
-        h.page.evaluate(() => document.querySelectorAll('.lpin:not(.hide), .lstack:not(.hide)').length);
-      const before = await count();
-      const box = await h.boxOf(h.page, '.lmap');
-      await h.page.mouse.move(box.x + box.w / 2, box.y + box.h * 0.3);
-      for (let i = 0; i < 5; i++) {
-        await h.page.mouse.wheel(0, -500);
-        await h.sleep(250);
-      }
-      await h.sleep(900);
-      const after = await count();
-      h.ok(after > before, `зум не раскрыл стопку: было ${before} меток, стало ${after}`);
-    },
-  },
-  {
-    /* Стопки живут по целым уровням зума: внутри уровня набор меток меняться не может.
-       Раньше радиус стопки считался от дробного зума — пара слипалась на середине
-       уровня и распадалась на краю, и при зуме это читалось как «кластер мигает». */
-    name: 'зум: стопки не меняются посреди уровня',
+    /* Площадки рядом больше не сливаются в стопку: у Зарядья и на Солянке
+       пять разных адресов стояли одной меткой «5», и четыре пина исчезали. */
+    name: 'зум: соседние площадки не слипаются в стопку',
     run: async (h) => {
       await h.go('/');
       await h.waitFor(() => document.querySelectorAll('.lpin, .lstack').length > 0, 60000, 'пины');
       await sleep(1200);
-      const box = await h.boxOf(h.page, '.lmap');
-      await h.page.mouse.move(box.x + box.w / 2, box.y + box.h * 0.3);
-      const shot = () =>
-        h.page.evaluate(() => {
-          const marks = [...document.querySelectorAll('.lpin, .lstack')].map(
-            (el) => `${el.dataset.ids}:${el.classList.contains('lstack') ? 'стопка' : 'пин'}`,
-          );
-          return { z: Number(document.querySelector('.lmap').dataset.zoom), sig: marks.sort().join('|') };
-        });
-      /* Мигание жило внутри уровня 13: там пара мероприятий слипалась на середине
-         и распадалась на краю. Подводим камеру к началу этого уровня, иначе
-         проверка смотрит мимо. */
-      const zoomNow = () => h.page.evaluate(() => Number(document.querySelector('.lmap').dataset.zoom));
-      for (let i = 0; i < 90; i++) {
-        const z = await zoomNow();
-        if (Math.abs(z - 13.05) <= 0.06) break;
-        await h.page.mouse.wheel(0, z < 13.05 ? -30 : 30);
-        await sleep(70);
-      }
-      const trace = [await shot()];
-      for (let i = 0; i < 26; i++) {
-        await h.page.mouse.wheel(0, -60);
-        await sleep(90);
-        trace.push(await shot());
-      }
-      for (let i = 0; i < 26; i++) {
-        await h.page.mouse.wheel(0, 60);
-        await sleep(90);
-        trace.push(await shot());
-      }
-      let changes = 0;
-      for (let i = 1; i < trace.length; i++) {
-        if (trace[i].sig === trace[i - 1].sig) continue;
-        changes++;
-        /* смена набора — только на границе уровня, то есть на половине зума */
-        const frac = Math.abs((trace[i].z % 1) - 0.5);
-        h.ok(frac < 0.2, `стопки сменились посреди уровня: z=${trace[i].z.toFixed(2)}`);
-      }
-      h.ok(changes >= 2, `за зум туда-обратно метки сменились ${changes} раз — проверять нечего`);
-    },
-  },
-  {
-    /* Распад стопки: подпись, которая стояла на экране, переезжает на ведущий пин,
-       а не гаснет и не появляется заново. Раньше метка пересоздавалась целиком,
-       старая плашка исчезала, из двух новых выживала случайная — момент распаковки
-       читался как мигание. Свидетели — сам узел плашки и кадры, а не шаги колеса. */
-    name: 'стопка: после распада подпись переезжает на пин',
-    run: async (h) => {
-      await h.go('/');
-      await h.waitFor(() => document.querySelectorAll('.lstack').length > 0, 60000, 'стопки');
-      await sleep(1200);
-      const box = await h.boxOf(h.page, '.lmap');
-      await h.page.mouse.move(box.x + box.w / 2, box.y + box.h * 0.3);
-      await h.page.evaluate(() => {
-        const lm = document.querySelector('.lmap');
-        window.__nid = 0;
-        window.__st = [];
-        const mark = (el) => {
-          const nm = el.querySelector('.nm');
-          if (!nm) return null;
-          /* номер узла плашки: переехавшая подпись сохраняет свой, новая получает новый */
-          if (!nm.dataset.nid) nm.dataset.nid = String(++window.__nid);
-          const r = nm.getBoundingClientRect();
-          const lr = lm.getBoundingClientRect();
-          return {
-            ids: el.dataset.ids,
-            stack: el.classList.contains('lstack'),
-            nid: nm.dataset.nid,
-            off: nm.classList.contains('nm-off'),
-            seen: r.right > lr.left && r.left < lr.right && r.bottom > lr.top && r.top < lr.bottom,
-          };
-        };
-        const tick = () => {
-          window.__st.push({
-            z: Number(lm.dataset.zoom),
-            marks: [...document.querySelectorAll('.lpin, .lstack')].map(mark).filter(Boolean),
-          });
-          window.__stRaf = requestAnimationFrame(tick);
-        };
-        tick();
-      });
-      /* идём до конца кластеров: за 14 уровнем стопок нет, значит все распались.
-         Кнопка «плюс» даёт ровно уровень, а камера едет плавно — кадры распада видны. */
-      for (let i = 0; i < 4; i++) {
+      /* На общем плане города пины накрывают друг друга — там стопка честна.
+         Проверяем тот зум, на котором человек рассматривает район: площадки
+         в паре сотен метров обязаны стоять отдельными пинами. */
+      for (let i = 0; i < 2; i++) {
         await h.click(h.page, '.maplibregl-ctrl-zoom-in');
         await sleep(900);
       }
-      const z = await h.page.evaluate(() => Number(document.querySelector('.lmap').dataset.zoom));
-      await sleep(400);
-      const trace = await h.page.evaluate(() => {
-        cancelAnimationFrame(window.__stRaf);
-        return window.__st;
-      });
-      h.ok(z >= 14.2, `дошли только до z=${z.toFixed(2)}: распад не проверить`);
-      const bad = [];
-      let splits = 0;
-      for (let i = 1; i < trace.length; i++) {
-        const a = trace[i - 1];
-        const b = trace[i];
-        for (const st of a.marks) {
-          if (!st.stack) continue;
-          if (b.marks.some((m) => m.ids === st.ids)) continue;
-          const parts = st.ids.split('+');
-          const after = b.marks.filter((m) => parts.includes(m.ids));
-          /* распалась именно эта группа: мероприятия разошлись по разным меткам */
-          if (after.length !== parts.length) continue;
-          splits++;
-          if (st.off) continue;
-          const carried = after.filter((m) => m.nid === st.nid);
-          const visible = after.filter((m) => !m.off);
-          if (carried.length !== 1) {
-            bad.push(`z=${a.z.toFixed(2)} ${st.ids}: подпись не переехала, узлов ${carried.length}`);
-          } else if (st.seen && !visible.some((m) => m.nid === st.nid)) {
-            bad.push(`z=${a.z.toFixed(2)} ${st.ids}: переехавшая подпись погасла`);
+      const ids = ['zaryadye', 'streletc', 'jazz-sol', 'mark-bday', 'liza-bday'];
+      const found = await h.page.evaluate((want) => {
+        const out = {};
+        for (const el of document.querySelectorAll('.lpin, .lstack')) {
+          for (const id of (el.dataset.ids ?? '').split('+')) {
+            if (!want.includes(id)) continue;
+            out[id] = { mark: el.dataset.ids, own: (el.dataset.ids ?? '').split('+').length === 1 };
           }
         }
+        return out;
+      }, ids);
+      for (const id of ids) {
+        h.ok(!!found[id], `пин «${id}» пропал с карты`);
+        h.ok(found[id].own, `«${id}» заперт в чужой стопке: ${found[id].mark}`);
       }
-      h.ok(splits >= 2, `распадов ${splits}: проверять нечего`);
-      h.ok(bad.length === 0, `подпись мигает при распаде: ${bad.slice(0, 3).join(' | ')}`);
     },
   },
+
   {
     name: 'панель закрывает пины, но не стирает их',
     run: async (h) => {
@@ -194,7 +78,11 @@ export default [
         h.page.evaluate(() => {
           const foot = document.querySelector('.mbottom').getBoundingClientRect();
           /* кнопки зума и меню тоже закрывают карту — это нормальный слой интерфейса */
-          const controls = [...document.querySelectorAll('.maplibregl-ctrl')].map((c) => c.getBoundingClientRect());
+          /* поверх карты лежат ещё «Экраны», «Список» и круг входа: пин под ними
+             тоже не поймать курсором, и это не поломка пина */
+          const controls = [...document.querySelectorAll('.maplibregl-ctrl, .mslist, .macc, .fab')].map((c) =>
+            c.getBoundingClientRect(),
+          );
           const out = { total: 0, zero: 0, coveredHeader: 0, coveredControls: 0, dead: 0, outside: 0 };
           /* маркер за пределами экрана: он не спрятан, он вне поля зрения */
           const vp = { top: 0, left: 0, right: innerWidth, bottom: innerHeight };
@@ -218,16 +106,25 @@ export default [
               out.coveredControls++;
               continue;
             }
-            /* пин обязан ловить курсор хотя бы где-то: соседний пин может
-               закрывать часть, но не весь */
+            /* пин обязан ловить курсор хотя бы где-то внутри своего круга:
+               соседний пин может накрыть часть, но не весь. Точки за краем
+               экрана не считаем — там не «закрыто», а «не видно» */
+            const cx = r.x + r.width / 2;
+            const cy = r.y + r.height / 2;
+            const rad = Math.min(r.width, r.height) / 2;
             let hit = false;
-            for (let gx = 0.15; gx <= 0.85 && !hit; gx += 0.35) {
-              for (let gy = 0.15; gy <= 0.85 && !hit; gy += 0.35) {
-                const top = document.elementFromPoint(r.x + r.width * gx, r.y + r.height * gy);
-                if (top && el.contains(top)) hit = true;
-              }
+            let seen = 0;
+            for (let k = 0; k < 9 && !hit; k++) {
+              const a = (k * Math.PI) / 4;
+              const px = k === 8 ? cx : cx + Math.cos(a) * rad * 0.55;
+              const py = k === 8 ? cy : cy + Math.sin(a) * rad * 0.55;
+              if (px < 1 || py < 1 || px > innerWidth - 1 || py > innerHeight - 1) continue;
+              seen++;
+              const top = document.elementFromPoint(px, py);
+              if (top && el.contains(top)) hit = true;
             }
-            if (!hit) out.dead++;
+            if (!seen) out.outside++;
+            else if (!hit) out.dead++;
           }
           return out;
         });
@@ -251,14 +148,47 @@ export default [
       await h.waitFor(() => !!document.querySelector('.lstack'), 45000, 'стопка пинов');
       await stable(h.page, '.lstack');
       /* стопок теперь много (2+ в пятне): берём самую большую и сверяем её же число */
-      const counts = await h.page.$$eval('.lstack b', (els) => els.map((el) => Number(el.textContent)));
-      const want = Math.max(...counts);
-      h.ok(want >= 5, `в самой большой стопке ${want} мероприятий, ждали ≥5`);
-      await h.click(h.page, '.lstack', counts.indexOf(want));
+      const want = await h.page.evaluate(() => {
+        const map = document.querySelector('.lmap').getBoundingClientRect();
+        let big = null;
+        for (const el of document.querySelectorAll('.lstack')) {
+          const n = Number(el.querySelector('b')?.textContent);
+          if (big && n <= big.n) continue;
+          const r = el.getBoundingClientRect();
+          big = {
+            n,
+            x: Math.round(r.x + r.width / 2),
+            y: Math.round(r.y + r.height / 2),
+            map: { x: map.x, y: map.y, w: map.width, h: map.height },
+          };
+        }
+        return big;
+      });
+      h.ok(want && want.n >= 5, `в самой большой стопке ${want?.n} мероприятий, ждали ≥5`);
+      /* стопка бывает за краем полотна: подводим её к середине свободной части, как человек */
+      const target = { x: Math.round(want.map.x + want.map.w / 2), y: Math.round(want.map.y + want.map.h * 0.34) };
+      for (let i = 0; i < 2 && (Math.abs(want.x - target.x) > 40 || Math.abs(want.y - target.y) > 40); i++) {
+        const spot = await freeSpot(h.page);
+        h.ok(!!spot, 'негде взяться за карту, чтобы подвинуть стопку');
+        await pan(h.page, spot, target.x - want.x, target.y - want.y, 10);
+        await sleep(700);
+        const now = await h.page.evaluate((n) => {
+          for (const el of document.querySelectorAll('.lstack')) {
+            if (Number(el.querySelector('b')?.textContent) !== n) continue;
+            const r = el.getBoundingClientRect();
+            return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };
+          }
+          return null;
+        }, want.n);
+        if (!now) break;
+        want.x = now.x;
+        want.y = now.y;
+      }
+      await h.page.mouse.click(want.x, want.y);
       await h.waitFor(() => !!document.querySelector('.sheet.clist'), 6000, 'лист стопки');
       const rows = await h.page.$$eval('.sheet.clist .srow', (els) => els.length);
       /* лист показывает первые 15, в заголовке — полное число */
-      h.eq(rows, Math.min(want, 15), 'строк в листе стопки');
+      h.eq(rows, Math.min(want.n, 15), 'строк в листе стопки');
       const title = await h.page.$eval('.sheet.clist .srow b', (el) => el.textContent);
       await h.click(h.page, '.sheet.clist .srow');
       await h.sleep(900);

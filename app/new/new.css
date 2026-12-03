@@ -101,7 +101,29 @@
 }
 .nv .sw + .sw { margin-top: 8px; }
 
-.nv .okc {
+.mkdone { width: 100%; }
+/* QR в листе: имя, код и ссылка по центру, без простыни текста */
+.sheet.made { padding-bottom: 18px; }
+.mkdone .cta { margin-top: 14px; }
+/* в листе две кнопки не сливаются в один чёрный блок: ссылка копируется
+   светлой, открытие мероприятия — главная */
+.sheet.made > .cta { margin-top: 12px; }
+.sheet.made > .ghost2 { margin-top: 8px; }
+.mkdone .ghost2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 40px;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.mkdone .okc {
   width: 54px;
   height: 54px;
   border-radius: 50%;
@@ -113,17 +135,17 @@
   justify-content: center;
   margin: 14px auto 0;
 }
-.nv .done { text-align: center; margin-top: 10px; }
-.nv .done .n { font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
-.nv .done .d { font-size: 11.5px; color: var(--mut); margin-top: 4px; }
-.nv .done .p { font-size: 11px; font-weight: 650; margin-top: 6px; }
+.mkdone .done { text-align: center; margin-top: 10px; }
+.mkdone .done .n { font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
+.mkdone .done .d { font-size: 11.5px; color: var(--mut); margin-top: 4px; }
+.mkdone .done .p { font-size: 11px; font-weight: 650; margin-top: 6px; }
 
-.nv .qbox { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
-.nv .qbox img { border-radius: 10px; background: #fff; padding: 6px; border: 1px solid var(--line); }
-.nv .qbox .code { font-size: 11px; color: var(--mut); }
-.nv .qbox .code b { display: block; font-size: 20px; letter-spacing: 0.06em; color: var(--ink); margin-top: 3px; }
+.mkdone .qbox { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 16px; }
+.mkdone .qbox img { border-radius: 10px; background: #fff; padding: 6px; border: 1px solid var(--line); }
+.mkdone .qbox .code { font-size: 11px; color: var(--mut); }
+.mkdone .qbox .code b { display: block; font-size: 20px; letter-spacing: 0.06em; color: var(--ink); margin-top: 3px; }
 
-.nv .lnk2 {
+.mkdone .lnk2 {
   margin-top: 14px;
   padding: 10px;
   border-radius: 10px;
@@ -134,14 +156,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-.nv .copyrow { margin-top: 12px; }
-.nv .copyrow .primary {
+.mkdone .copyrow { margin-top: 12px; }
+.mkdone .copyrow .primary {
   width: 100%;
   height: 44px;
   border: 0;
   border-radius: 12px;
-  background: var(--ink);
-  color: #fff;
+  /* копирование — не главное действие листа: главное — открыть мероприятие */
+  background: var(--soft);
+  color: var(--ink);
   font-size: 13px;
   font-weight: 650;
   cursor: pointer;
@@ -161,14 +184,3 @@
   font-weight: 600;
 }
 .nv .cta:disabled { opacity: 0.65; }
-
-.nv .steps3 { margin-top: 18px; border-top: 1px solid var(--soft); }
-.nv .steps3 .s3 { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--soft); }
-.nv .steps3 i {
-  width: 19px; height: 19px; border-radius: 50%; background: var(--chip); flex: none;
-  display: flex; align-items: center; justify-content: center; font-style: normal;
-  font-size: 10px; font-weight: 700; color: #4a473f; margin-top: 1px;
-}
-.nv .steps3 .t3 { font-size: 12px; font-weight: 600; }
-.nv .steps3 .d3 { font-size: 10.5px; color: var(--mut); margin-top: 1px; line-height: 1.4; }
-

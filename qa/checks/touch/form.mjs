@@ -38,7 +38,7 @@ export default [
         return {
           rows: [...document.querySelectorAll('.acc .ar')].length,
           checked: on('.acc .ar[aria-checked="true"] .t'),
-          limits: [...document.querySelectorAll('.alim .stp b')].map((b) => b.textContent?.trim() ?? ''),
+          limits: [...document.querySelectorAll('.alim .stp .dwin')].map((b) => b.textContent?.trim() ?? ''),
           unit: document.querySelectorAll('.alim .segm').length,
           vis: on('.grp[aria-label="Кто видит мероприятие"] .segm button[aria-checked="true"]'),
           keep: on('.grp[aria-label="Хранение"] .keep .dwin'),
@@ -57,32 +57,32 @@ export default [
       h.eq(s.switches, 1, 'тумблеров осталось');
       h.ok(/Свободное скачивание/.test(s.down), `тумблер скачивания: ${s.down}`);
 
-      /* плюс и минус считают дни и вес, подсказка называет предельный вес */
+      /* плюс и минус считают дни и вес */
       await h.click(h.page, '[aria-label="Больше дней"]');
       await h.click(h.page, '[aria-label="Больше видео"]');
       await h.sleep(250);
       const st = await h.page.evaluate(() => ({
         keep: document.querySelector('.keep .dwin')?.textContent?.trim() ?? '',
-        v: document.querySelectorAll('.alim .stp b')[0]?.textContent?.trim() ?? '',
-        hint: document.querySelector('.alim .lhint')?.textContent?.trim() ?? '',
+        v: document.querySelectorAll('.alim .stp .dwin')[0]?.textContent?.trim() ?? '',
       }));
       h.eq(st.keep, '70 дней', 'шаг срока хранения');
       h.eq(st.v, '550 МБ', 'шаг веса видео');
-      h.ok(/550 МБ/.test(st.hint), `подсказка про вес: ${st.hint}`);
 
-      /* окно срока открывает колесо дней, «Готово» возвращает выбранное */
+      /* число правится текстом: тап по сроку открывает поле, ввод записывает.
+         Колесо дней было лишним шагом — человек знает, сколько ему нужно. */
       await h.click(h.page, '.keep .dwin');
-      await h.waitFor(() => !!document.querySelector('.ksheet .drum'), 4000, 'колесо срока');
-      const wheel = await h.page.evaluate(() => ({
-        items: document.querySelectorAll('.ksheet .drum button').length,
-        cur: document.querySelector('.ksheet .drum button.on')?.textContent?.trim() ?? '',
-        cta: document.querySelector('.ksheet .calbtns .cta')?.textContent?.trim() ?? '',
-      }));
-      h.ok(wheel.items >= 300, `в колесе мало дней: ${wheel.items}`);
-      h.eq(wheel.cur, '70 дней', 'колесо встало на выбранный срок');
-      h.eq(wheel.cta, 'Готово', 'кнопка колеса');
-      await h.click(h.page, '.scrim');
-      await h.sleep(350);
+      await h.waitFor(() => !!document.querySelector('.keep .stp input'), 4000, 'поле срока');
+      await h.page.fill('.keep .stp input', '180');
+      await h.page.keyboard.press('Enter');
+      await h.sleep(250);
+      const typed = await h.page.$eval('.keep .dwin', (el) => el.textContent?.trim() ?? '');
+      h.eq(typed, '180 дней', 'вписанный срок не записался');
+      /* край диапазона держит поле: больше 365 дней срок не станет */
+      await h.click(h.page, '.keep .dwin');
+      await h.page.fill('.keep .stp input', '900');
+      await h.page.keyboard.press('Enter');
+      await h.sleep(250);
+      h.eq(await h.page.$eval('.keep .dwin', (el) => el.textContent?.trim() ?? ''), '365 дней', 'поле не держит верхний край');
 
       /* «только приглашённые» раскрывает список вместо лимитов */
       await h.click(h.page, '.acc .ar', 1);
@@ -99,8 +99,8 @@ export default [
       await h.click(h.page, '.grp[aria-label="Кто видит мероприятие"] .segm button', 1);
       await h.sleep(250);
       await h.click(h.page, '.ufoot .cta');
-      await h.waitFor(() => !!document.querySelector('.okc'), 10000, 'экран «Готово»');
-      const made = await h.page.evaluate(() => document.querySelector('.nv .done')?.innerText ?? '');
+      await h.waitFor(() => !!document.querySelector('.sheet .okc'), 10000, 'лист с QR');
+      const made = await h.page.evaluate(() => document.querySelector('.sheet .done')?.innerText ?? '');
       h.ok(/бессрочно/.test(made), `бессрочно не доехало до «Готово»: ${made}`);
       h.ok(/на карте города/.test(made), `видимость не доехала до «Готово»: ${made}`);
       h.ok(/Только приглашённые/.test(made), `кто загружает не доехал до «Готово»: ${made}`);

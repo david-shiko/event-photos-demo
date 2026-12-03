@@ -260,7 +260,10 @@ export const focusActive = (env: CoreEnv) => {
   if (!m || !env.ready.current) return;
   const p = m.project([e.lng, e.lat]);
   const pad = 100;
-  const out = p.x < pad || p.y < 120 || p.x > m.getCanvas().clientWidth - pad || p.y > 420;
+  /* сверху держим запас на карточку: она всегда над пином, и у верхнего края
+     ей некуда встать */
+  const top = 210;
+  const out = p.x < pad || p.y < top || p.x > m.getCanvas().clientWidth - pad || p.y > 420;
   if (!out) {
     env.setCardWait(false);
     return;

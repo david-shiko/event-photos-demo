@@ -91,9 +91,9 @@ export default [
       /* по умолчанию мероприятие живёт по ссылке: чтобы он встал на карту, выбираем это руками */
       await h.click(h.page, '.segm button', 1);
       await h.sleep(300);
-      await h.click(h.page, '.cta');
-      await h.waitFor(() => !!document.querySelector('.okc'), 12000, 'экран «Готово»');
-      await h.click(h.page, '.ufoot a.ghost2', 0);
+      await h.click(h.page, '.ufoot .cta');
+      await h.waitFor(() => !!document.querySelector('.sheet .okc'), 12000, 'лист с QR');
+      await h.click(h.page, '.sheet a.ghost2', 0);
       await h.waitFor(() => !!document.querySelector('.pincard'), 45000, 'пин созданного мероприятия');
       const card = await h.page.$eval('.pincard .pt', (el) => el.textContent ?? '');
       h.ok(/Свадьба Маши и Кости/.test(card), `на карте не то мероприятие: ${card}`);

@@ -1,5 +1,8 @@
 /* Гости мероприятия: имена появляются сами, когда человек заливает кадры, — аккаунта нет.
-   Список мок-данных, но он всегда совпадает со счётчиком источников мероприятия. */
+   Кадры гостя берутся из тех же гостевых кадров мероприятия: строка списка и лист
+   с его снимками показывают одно и то же число. */
+
+import type { Photo } from './data/base';
 
 export type Guest = {
   id: string;
@@ -22,12 +25,6 @@ const NAMES = [
   'Толя Р.', 'Зоя Т.', 'Кирилл У.', 'Ася Ф.', 'Марк Ш.',
 ];
 
-const pad = (n: number) => String(n).padStart(2, '0');
-const clock = (m: number) => {
-  const rest = ((Math.round(m) % 1440) + 1440) % 1440;
-  return `${pad(Math.floor(rest / 60))}:${pad(rest % 60)}`;
-};
-
 const hash = (s: string) => {
   let n = 0;
   for (let i = 0; i < s.length; i++) n = (n * 31 + s.charCodeAt(i)) % 9973;
@@ -39,21 +36,47 @@ const initials = (name: string) => {
   return `${first[0]}${last?.[0] ?? ''}`;
 };
 
-/** Гости мероприятия по числу источников: шаг по списку — три, чтобы пары не повторялись. */
-export function guestsOf(id: string, count: number): Guest[] {
+/* Кадры гостей делятся между ними по весу: у одного три снимка, у другого восемь.
+   Сумма по строкам равна числу гостевых кадров, поэтому лист гостя не спорит
+   с числом в его строке. */
+export function guestFrames(frames: Photo[], count: number, seed = ''): Photo[][] {
+  const n = Math.max(1, count);
+  const weight = Array.from({ length: n }, (_, i) => 1 + (hash(`${seed}:${i}`) % 5));
+  const total = weight.reduce((a, b) => a + b, 0) || 1;
+  const exact = weight.map((w) => (frames.length * w) / total);
+  const take = exact.map((x) => Math.floor(x));
+  let left = frames.length - take.reduce((a, b) => a + b, 0);
+  const order = exact.map((x, i) => ({ i, r: x - take[i] })).sort((a, b) => b.r - a.r);
+  for (const o of order) {
+    if (left <= 0) break;
+    take[o.i] += 1;
+    left -= 1;
+  }
+  const out = Array.from({ length: n }, () => [] as Photo[]);
+  let k = 0;
+  take.forEach((t, i) => {
+    for (let j = 0; j < t; j += 1) out[i].push(frames[k++]);
+  });
+  return out;
+}
+
+/** Гости мероприятия: число источников задаёт список, кадры — реальные гостевые снимки.
+    Шаг по именам — три, чтобы пары не повторялись. */
+export function guestsOf(id: string, count: number, frames: Photo[] = []): Guest[] {
   const off = hash(id);
+  const shots = guestFrames(frames, Math.max(1, count), id);
   return Array.from({ length: count }, (_, i) => {
     const k = (off + i * 3) % NAMES.length;
     const named = (off + i) % 6 !== 5;
     const name = NAMES[k];
-    /* первый кадр — от начала мероприятия с разбросом; после полуночи часы переходят в 00:xx */
-    const at = 19 * 60 + 5 + i * 11 + (off % 7);
+    const own = shots[i] ?? [];
     return {
       id: `${id}-g${i}`,
       name,
       initials: named ? initials(name) : '',
-      time: clock(at),
-      frames: 2 + ((i * 7 + off) % 15),
+      /* время — первого снимка гостя: строка и лист называют одно и то же */
+      time: own.length ? own[0].time : '—',
+      frames: own.length,
       named,
     };
   });

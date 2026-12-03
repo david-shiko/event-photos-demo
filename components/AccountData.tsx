@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Shell from './Shell';
 import Back from './Nav';
+import MessengerSheet, { type MsgApp } from './MessengerSheet';
 import { readAuth } from '@/lib/auth';
 
 /* Мои данные — один экран для всех. Фотографские поля открываются тумблером
@@ -27,6 +28,9 @@ const WA = (
 
 const KEY = 'ep.photographer';
 
+/* строка мессенджера: приложение и то, что человек в нём указал */
+type Msg = { app: MsgApp; value: string };
+
 export default function AccountData() {
   const [name, setName] = useState('Анна');
   const [phone, setPhone] = useState('+7 916 204-18-33');
@@ -34,6 +38,14 @@ export default function AccountData() {
   const [city, setCity] = useState('Москва');
   /* по умолчанию человек не фотограф: витрина и заказы — его собственный выбор */
   const [ph, setPh] = useState(false);
+  const [msgs, setMsgs] = useState<Msg[]>([
+    { app: 'tg', value: '@anna' },
+    { app: 'wa', value: '+7 916 204-18-33' },
+  ]);
+  /* фото профиля: выбранный файл показываем сразу, без загрузки на сервер */
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [addMsg, setAddMsg] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const a = readAuth();
@@ -72,11 +84,30 @@ export default function AccountData() {
       <div className="nv">
         <div className="pad">
           <div className="accav">
-            <div className="av">{name.slice(0, 1).toUpperCase()}</div>
+            <button
+              className={`av${photo ? ' pic' : ''}`}
+              aria-label="Загрузить фото профиля"
+              onClick={() => file.current?.click()}
+              style={photo ? { backgroundImage: `url(${photo})` } : undefined}
+            >
+              {photo ? '' : name.slice(0, 1).toUpperCase()}
+            </button>
             <div>
               <b>Фото профиля</b>
-              <button>Загрузить другое</button>
+              <button onClick={() => file.current?.click()}>Загрузить другое</button>
             </div>
+            <input
+              ref={file}
+              className="afile"
+              type="file"
+              accept="image/*"
+              aria-label="Выбрать фото профиля"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) setPhoto(URL.createObjectURL(f));
+                e.target.value = '';
+              }}
+            />
           </div>
 
           <div className="row">
@@ -95,24 +126,23 @@ export default function AccountData() {
           <div className="fld">
             <div className="flb">Мессенджеры</div>
             <div className="msgr">
-              <div className="mr">
-                {TG}
-                <span className="v">@anna</span>
-                <button className="x" aria-label="Убрать Telegram">
-                  ×
-                </button>
-              </div>
-              <div className="mr">
-                {WA}
-                <span className="v">+7 916 204-18-33</span>
-                <button className="x" aria-label="Убрать WhatsApp">
-                  ×
-                </button>
-              </div>
-              <div className="mr addrow">
+              {msgs.map((m, i) => (
+                <div className="mr" key={`${m.app}-${m.value}`}>
+                  {m.app === 'tg' ? TG : WA}
+                  <span className="v">{m.value}</span>
+                  <button
+                    className="x"
+                    aria-label={`Убрать ${m.app === 'tg' ? 'Telegram' : 'WhatsApp'}`}
+                    onClick={() => setMsgs((prev) => prev.filter((_, k) => k !== i))}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+              <button className="mr addrow" onClick={() => setAddMsg(true)}>
                 <span className="ic add">+</span>
                 <span className="v">Добавить мессенджер</span>
-              </div>
+              </button>
             </div>
           </div>
 
@@ -162,6 +192,16 @@ export default function AccountData() {
           )}
         </div>
       </div>
+
+      {addMsg && (
+        <MessengerSheet
+          onClose={() => setAddMsg(false)}
+          onAdd={(app, value) => {
+            setMsgs((prev) => [...prev, { app, value }]);
+            setAddMsg(false);
+          }}
+        />
+      )}
     </Shell>
   );
 }
