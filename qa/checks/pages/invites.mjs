@@ -18,8 +18,15 @@ const openSheet = async (h, reset = true) => {
     await h.page.reload({ waitUntil: 'domcontentloaded' });
   }
   await h.waitFor(() => !!document.querySelector('.ehead .qr'), 20000, 'кнопка QR');
-  await h.click(h.page, '.ehead .qr');
-  await h.waitFor(() => !!document.querySelector('.sheet .qrw img[data-url]'), 15000, 'QR в листе');
+  /* Экспорт отдаёт разметку раньше, чем React навесит обработчики: на медленной машине
+     первый тап уходит в пустоту. Тапаем до появления листа. */
+  for (let i = 0; i < 10; i++) {
+    await h.click(h.page, '.ehead .qr');
+    await h.sleep(400);
+    const open = await h.page.evaluate(() => !!document.querySelector('.sheet .tabs'));
+    if (open) break;
+  }
+  await h.waitFor(() => !!document.querySelector('.sheet .qrw img[data-url]'), 20000, 'QR в листе');
 };
 
 const named = async (h, name) => {
