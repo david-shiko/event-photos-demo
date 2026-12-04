@@ -61,7 +61,8 @@ export default [
         tiles: document.querySelectorAll('.esgrid .th').length,
       }));
       h.ok(!after.lb, '«назад» не закрыл кадр');
-      h.eq(after.path, '/e/7kd2qf9xm/', '«назад» увёл с мероприятия вместо закрытия кадра');
+      /* на живом сайте путь идёт с префиксом репозитория: сверяем хвост */
+      h.ok(after.path.endsWith('/e/7kd2qf9xm/'), `«назад» увёл с мероприятия вместо закрытия кадра: ${after.path}`);
       h.ok(after.tiles > 0, 'после закрытия кадра не вернулась сетка мероприятия');
     },
   },
