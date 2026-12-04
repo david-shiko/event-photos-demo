@@ -132,6 +132,54 @@ export default [
     },
   },
   {
+    name: 'QR: лист виден целиком, скрытие места меняет только код, у имени — галочка и крестик',
+    run: async (h) => {
+      await h.go('/e/7kd2qf9xm/');
+      await h.waitFor(() => !!document.querySelector('.qr'), 15000, 'кнопка QR');
+      await h.click(h.page, '.qr');
+      await h.waitFor(() => !!document.querySelector('.qsheet'), 6000, 'лист ссылки и QR');
+      await h.sleep(900);
+      /* нижние кнопки в экране: лист не должен уезжать под срез */
+      const fit = await h.page.evaluate(() => {
+        const vh = window.innerHeight;
+        const sheet = document.querySelector('.qsheet').getBoundingClientRect();
+        const row = [...document.querySelectorAll('.qsheet .row2 > *')].map((el) =>
+          el.getBoundingClientRect().bottom,
+        );
+        return { bottom: Math.max(...row), vh, top: sheet.top, scroll: document.querySelector('.qsheet').scrollHeight - document.querySelector('.qsheet').clientHeight };
+      });
+      h.ok(fit.bottom <= fit.vh, `нижние кнопки за экраном: ${Math.round(fit.bottom)} при ${fit.vh}`);
+      h.ok(fit.scroll <= 1, `лист прокручивается, хотя должен влезать целиком: ${fit.scroll} px`);
+      /* скрытие места меняет QR, но не разметку: высота карточки та же */
+      const h0 = await h.page.$eval('.qrcard', (el) => Math.round(el.getBoundingClientRect().height));
+      const url0 = await h.page.$eval('.qrcard img', (el) => el.getAttribute('data-url'));
+      await h.click(h.page, '.qrsw .qsw', 1);
+      await h.sleep(700);
+      const h1 = await h.page.$eval('.qrcard', (el) => Math.round(el.getBoundingClientRect().height));
+      const url1 = await h.page.$eval('.qrcard img', (el) => el.getAttribute('data-url'));
+      h.eq(h1, h0, 'скрытие места поменяло высоту карточки');
+      h.ok(url0 !== url1, 'скрытие места не поменяло адрес в QR');
+      await h.click(h.page, '.qrsw .qsw', 1);
+      await h.sleep(400);
+      /* имя: вместо тумблера — галочка и крестик, подтверждение не ищут на клавиатуре */
+      await h.click(h.page, '.invtog .qsw');
+      await h.sleep(300);
+      const named = await h.page.evaluate(() => ({
+        yes: document.querySelectorAll('.invtog .ic.yes').length,
+        no: document.querySelectorAll('.invtog .ic.no').length,
+        sw: document.querySelectorAll('.invtog .sw').length,
+      }));
+      h.eq(named.yes, 1, 'у именного приглашения нет галочки');
+      h.eq(named.no, 1, 'у именного приглашения нет крестика');
+      h.eq(named.sw, 0, 'старый тумблер у имени остался');
+      await h.page.fill('.invtog input', 'Игорь');
+      await h.sleep(200);
+      await h.click(h.page, '.invtog .ic.no');
+      await h.sleep(300);
+      h.eq(await h.page.$$eval('.invtog input', (els) => els.length), 0, 'крестик не вернул общую ссылку');
+    },
+  },
+  {
     name: 'именные: личная ссылка открывает мероприятие, отозванная гаснет',
     run: async (h) => {
       await openSheet(h);

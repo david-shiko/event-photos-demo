@@ -44,7 +44,6 @@ export default function Guests({ id }: { id: string }) {
       <div className="ghead">
         <Back className="grb" fallback={`/e/${id}/`} label="Назад в мероприятие" />
         <span className="gttl">Гости</span>
-        <span className="gcnt">{people(list.length)}</span>
       </div>
 
       <div className="gtabs" role="tablist" aria-label="Кто представился">

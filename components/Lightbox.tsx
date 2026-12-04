@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { PRO, type Photo } from '@/lib/data';
+import { useBackClose } from '@/lib/useBackClose';
 
 export default function Lightbox({
   photos,
@@ -15,6 +16,8 @@ export default function Lightbox({
 }) {
   const [i, setI] = useState(Math.min(start, photos.length - 1));
   const [liked, setLiked] = useState<number[]>([]);
+  /* «назад» в браузере и на телефоне закрывает кадр, а не страницу мероприятия */
+  useBackClose(onClose);
 
   const photo = photos[i];
   if (!photo) return null;
@@ -22,8 +25,24 @@ export default function Lightbox({
   const step = (d: number) => setI((prev) => Math.min(photos.length - 1, Math.max(0, prev + d)));
   const isLiked = liked.includes(photo.id);
 
+  /* палец листает кадры вбок: свайп короче порога — это тап по картинке, а не листание */
+  const from = useRef<{ id: number; x: number; y: number } | null>(null);
+  const down = (e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.target instanceof Element && e.target.closest('button, a, .meta')) return;
+    from.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  };
+  const up = (e: React.PointerEvent) => {
+    const start = from.current;
+    from.current = null;
+    if (!start || start.id !== e.pointerId) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
+  };
+
   return (
-    <div className="lb">
+    <div className="lb" onPointerDown={down} onPointerUp={up}>
       <div className="bg" style={{ backgroundImage: `url(${photo.img})` }} />
       {photo.video ? (
         <video className="ph" src={photo.img} controls playsInline />

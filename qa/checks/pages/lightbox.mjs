@@ -28,6 +28,44 @@ export default [
     },
   },
   {
+    name: 'лайтбокс: свайп листает кадры, «назад» закрывает кадр, а не мероприятие',
+    run: async (h) => {
+      await h.go('/e/7kd2qf9xm/');
+      await h.waitFor(() => document.querySelectorAll('.esgrid .th').length > 0, 15000, 'кадры вечера');
+      await h.click(h.page, '.esgrid .th', 0);
+      await h.waitFor(() => !!document.querySelector('.lb'), 6000, 'лайтбокс');
+      const first = await h.page.$eval('.lb .meta .s', (el) => el.textContent ?? '');
+      /* палец ведёт кадр влево: 240 px хватает, чтобы уехать на следующий */
+      const box = await h.page.$eval('.lb', (el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x, y: r.y, w: r.width, h: r.height };
+      });
+      const x0 = box.x + box.w * 0.8;
+      const y = box.y + box.h * 0.45;
+      await h.page.mouse.move(x0, y);
+      await h.page.mouse.down();
+      for (let i = 1; i <= 8; i += 1) {
+        await h.page.mouse.move(x0 - (box.w * 0.6 * i) / 8, y);
+        await h.sleep(16);
+      }
+      await h.page.mouse.up();
+      await h.sleep(350);
+      const second = await h.page.$eval('.lb .meta .s', (el) => el.textContent ?? '');
+      h.ok(first !== second, `свайп не перелистнул кадр: «${first}» → «${second}»`);
+      /* «назад» закрывает кадр: остаёмся в мероприятии, сетка видна */
+      await h.page.goBack();
+      await h.sleep(450);
+      const after = await h.page.evaluate(() => ({
+        lb: !!document.querySelector('.lb'),
+        path: location.pathname,
+        tiles: document.querySelectorAll('.esgrid .th').length,
+      }));
+      h.ok(!after.lb, '«назад» не закрыл кадр');
+      h.eq(after.path, '/e/7kd2qf9xm/', '«назад» увёл с мероприятия вместо закрытия кадра');
+      h.ok(after.tiles > 0, 'после закрытия кадра не вернулась сетка мероприятия');
+    },
+  },
+  {
     name: 'кабинет: карточка вечера открывается',
     run: async (h) => {
       await h.go('/');

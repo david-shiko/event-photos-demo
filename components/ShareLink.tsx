@@ -66,7 +66,8 @@ export default function ShareLink({
             </div>
           </div>
           <div className="qrmeta">
-            <span>{hidden || date}</span>
+            {place && <span>{place}</span>}
+            <span>{date}</span>
           </div>
         </>
       ) : (
@@ -79,15 +80,11 @@ export default function ShareLink({
               onReady={onReady}
             />
           </div>
+          {/* подписи на экране не меняются при скрытии: от скрытия меняется только QR,
+              иначе карточка прыгает по высоте и это читается как мигание */}
           <div className="qrmeta">
-            {hidden ? (
-              <b>{hidden}</b>
-            ) : (
-              <>
-                <span>{place}</span>
-                <span>{date}</span>
-              </>
-            )}
+            {place && <span>{place}</span>}
+            <span>{date}</span>
           </div>
         </>
       )}

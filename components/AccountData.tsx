@@ -44,6 +44,10 @@ export default function AccountData() {
   ]);
   /* фото профиля: выбранный файл показываем сразу, без загрузки на сервер */
   const [photo, setPhoto] = useState<string | null>(null);
+  /* витрина и каталог: строки выглядят как тумблеры и должны ими быть,
+     иначе нажатие уходит в пустоту */
+  const [open, setOpen] = useState(true);
+  const [order, setOrder] = useState(true);
   const [addMsg, setAddMsg] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
@@ -158,24 +162,34 @@ export default function AccountData() {
 
           {ph && (
             <>
-              <div className="accsw">
+              <button
+                type="button"
+                className="accsw"
+                aria-pressed={open}
+                onClick={() => setOpen(!open)}
+              >
                 <span className="l">
                   <b>Профиль открыт</b>
                   <span>по ссылке увидят ваши съёмки</span>
                 </span>
-                <span className="tg on">
+                <span className={`tg${open ? ' on' : ''}`}>
                   <i />
                 </span>
-              </div>
-              <div className="accsw">
+              </button>
+              <button
+                type="button"
+                className="accsw"
+                aria-pressed={order}
+                onClick={() => setOrder(!order)}
+              >
                 <span className="l">
                   <b>Снимаю на заказ</b>
                   <span>Добавим вас в каталог фотографов</span>
                 </span>
-                <span className="tg on">
+                <span className={`tg${order ? ' on' : ''}`}>
                   <i />
                 </span>
-              </div>
+              </button>
               <div className="fld">
                 <div className="flb">
                   Город<span className="h"> · так вас найдут заказчики</span>

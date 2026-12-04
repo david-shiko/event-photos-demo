@@ -279,7 +279,6 @@ export default function Uploader() {
             {rest.length > 0 && own.length === 0 && (
               <div className="gsec">
                 <b>В мероприятии уже {frames(view.counts.all)}</b>
-                <Link href={`/e/${view.id}/`}>открыть мероприятие ›</Link>
               </div>
             )}
 
@@ -299,7 +298,6 @@ export default function Uploader() {
                   {own.length > 0 && rest.length > 0 && (
                     <div className="gsec in">
                       <b>Всё мероприятие · {frames(view.counts.all)}</b>
-                      <Link href={`/e/${view.id}/`}>открыть мероприятие ›</Link>
                     </div>
                   )}
                   {rest.map((p) => (

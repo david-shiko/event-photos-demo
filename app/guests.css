@@ -26,7 +26,6 @@
   font-family: inherit;
 }
 .ghead .gttl { font-size: 15px; font-weight: 650; letter-spacing: -0.02em; }
-.ghead .gcnt { margin-left: auto; font-size: 10.5px; color: var(--mut); }
 
 .glist {
   flex: 1;
@@ -142,45 +141,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- лист гостя: что он принёс ---------- */
-.gsheet { max-height: 82vh; }
-.gst {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  margin: 2px 0 12px;
-}
-.gst .gav {
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #e8f3ec;
-  color: #23684b;
-  font-size: 13px;
-  font-weight: 700;
-  margin-bottom: 6px;
-}
-.gst .gav.anon { background: #f1ede4; color: #a8a399; }
-.gst b { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
-.gst i { font-style: normal; font-size: 10.5px; color: var(--mut); font-variant-numeric: tabular-nums; }
-.gshots {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 3px;
-  width: 100%;
-  max-height: 46vh;
-  overflow-y: auto;
-}
-.gshots span {
-  padding-top: 133%;
-  border-radius: 5px;
-  background-color: #eae5da;
-  background-size: cover;
-  background-position: center;
-}
+/* ---------- лист гостя: те же кадры, что в очереди проверки ---------- */
+.gsheet { max-height: 86vh; }
+.gsheet .rvp { flex: none; min-height: 0; }
+.gsheet .rvp .body { max-height: 52vh; overflow-y: auto; }
+.gsheet .rvp .body::-webkit-scrollbar { width: 0; }
+.gsheet .rvp .rh { padding: 2px 2px 10px; }
+.gsheet .cta { margin-top: 14px; }
 .gempty { width: 100%; padding: 18px 0; text-align: center; font-size: 12px; color: var(--mut); }
-.ghint { margin-top: 10px; font-size: 10.5px; color: #8d8a83; text-align: center; }

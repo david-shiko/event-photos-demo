@@ -31,8 +31,11 @@ export default [
       await h.waitFor(() => !!document.querySelector('.plink'), 15000, 'счётчик людей');
       await h.click(h.page, '.plink');
       await h.waitFor(() => document.querySelectorAll('.grow').length > 0, 8000, 'список гостей');
-      const head = (await h.page.$eval('.ghead .gcnt', (el) => el.textContent ?? '')).trim();
-      h.eq(head, count, 'в шапке гостей другое число, чем на мероприятии');
+      /* счётчика в шапке нет: число показывает вкладка «Все», одна на весь экран */
+      const tab = (await h.page.$eval('.gtabs button i', (el) => el.textContent ?? '')).trim();
+      /* в мероприятии счётчик пишет «24 человека», вкладка — число */
+      h.eq(tab, count.replace(/[^\d]/g, ''), 'вкладка «Все» считает не то, что счётчик мероприятия');
+      h.eq(await h.page.$$eval('.ghead .gcnt', (els) => els.length), 0, 'счётчик в шапке гостей вернулся');
       const named = await h.page.evaluate(() => document.querySelectorAll('.grow:not(.anon)').length);
       h.ok(named > 0, 'в списке гостей никто не представился');
     },

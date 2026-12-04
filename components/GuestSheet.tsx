@@ -1,11 +1,13 @@
 'use client';
 
 import Sheet from './Sheet';
+import '@/app/photographer/review/review.css';
 import { frames, type Photo } from '@/lib/data';
 import type { Guest } from '@/lib/guests';
 
-/* Кадры одного гостя: строка списка говорит «9 кадров» — лист показывает эти же девять.
-   Смотреть больше некуда: сами кадры лежат в общей ленте мероприятия. */
+/* Кадры одного гостя: та же раскладка, что в очереди проверки — имя строкой,
+   время под ним, кадры сеткой в три колонки. Смотреть больше некуда:
+   сами кадры лежат в общей ленте мероприятия. */
 export default function GuestSheet({
   guest,
   photos,
@@ -17,27 +19,35 @@ export default function GuestSheet({
 }) {
   return (
     <Sheet onClose={onClose} className="gsheet" closeLabel="Закрыть кадры гостя">
-      <div className="gst">
-        <span className={`gav${guest.named ? '' : ' anon'}`} aria-hidden="true">
-          {guest.named ? guest.initials : '·'}
-        </span>
-        <b>{guest.named ? guest.name : 'Гость без имени'}</b>
-        <i>
-          {guest.time} · {frames(guest.frames)}
-        </i>
-      </div>
-
-      {photos.length > 0 ? (
-        <div className="gshots">
-          {photos.map((p) => (
-            <span key={p.id} style={{ backgroundImage: `url(${p.img})` }} aria-hidden="true" />
-          ))}
+      <div className="rvp">
+        <div className="rh">
+          <span className="nm">
+            <b>{guest.named ? guest.name : 'Гость без имени'}</b>
+            <span className="st">{guest.named ? 'представился' : 'без имени'}</span>
+          </span>
+          <span className="mt">
+            {guest.time} · {frames(guest.frames)}
+          </span>
         </div>
-      ) : (
-        <div className="gempty">Кадров пока нет.</div>
-      )}
 
-      <div className="ghint">Все кадры гостя — в ленте мероприятия.</div>
+        <div className="body">
+          {photos.length > 0 ? (
+            <div className="grid">
+              {photos.map((p) => (
+                <span className="gt" key={p.id}>
+                  <span
+                    className="im"
+                    style={{ backgroundImage: `url(${p.img})` }}
+                    aria-hidden="true"
+                  />
+                </span>
+              ))}
+            </div>
+          ) : (
+            <div className="gempty">Кадров пока нет.</div>
+          )}
+        </div>
+      </div>
 
       <button className="cta" onClick={onClose}>
         Готово

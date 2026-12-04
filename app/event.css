@@ -307,6 +307,8 @@
 .qrmeta {
   margin-top: 9px; display: flex; flex-direction: column; align-items: center; gap: 2px;
   font-size: 10.5px; color: var(--mut); text-align: center;
+  /* две строки всегда: скрытие места или времени меняет QR, но не высоту карточки */
+  min-height: 30px;
 }
 .qrmeta b { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--mut); }
 .qrsw { display: flex; gap: 8px; width: 100%; margin-top: 11px; }
@@ -353,7 +355,13 @@
   font-size: 12.5px; color: var(--ink); outline: none;
 }
 .invtog .qsw input::placeholder { color: #a8a294; font-weight: 500; }
-.invtog .sw { flex: none; border: 0; background: none; padding: 0; display: flex; cursor: pointer; }
+.invtog .ic {
+  flex: none; width: 30px; height: 30px; border-radius: 9px; border: 0; padding: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 13px; line-height: 1;
+  cursor: pointer; background: var(--soft); color: #4a473f;
+}
+.invtog .ic.yes { background: var(--ink); color: #fff; }
+.invtog .ic:disabled { opacity: 0.4; cursor: default; }
 
 /* список именных: строка открывает карточку, крестик убирает приглашение */
 .invlist { width: 100%; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }

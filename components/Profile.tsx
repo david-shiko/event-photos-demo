@@ -33,7 +33,7 @@ export default function Profile() {
       <div className="top">
         <Back className="rb" fallback="/" label="Назад" />
         <span className="ttl">Портфолио</span>
-        <span className="act">{on.some(Boolean) ? 'открыт по ссылке' : 'закрыт'}</span>
+        <span className="act" />
       </div>
 
       <div className="cab nv"><div className="pad">
@@ -98,10 +98,6 @@ export default function Profile() {
           );
         })}
 
-        <div className="pfoot2">
-          Портфолио видят все, у кого есть ссылка. Галереи мероприятий это не открывает: кадры
-          смотрит только тот, у кого есть ссылка на мероприятие.
-        </div>
         </div>
       </div>
     </Shell>

@@ -59,14 +59,20 @@ export default function ShareSheet({ event, dow, hide, onHide, onClose, copy, co
   const draft = made?.path ?? pathOf(base, clean || 'гость', secret);
 
   const flip = () => {
-    const next = !named;
-    setNamed(next);
+    setNamed(true);
     setOpen(null);
-    if (next) {
-      if (!secret) setSecret(newSecret());
-      setTab('link');
-      window.setTimeout(() => input.current?.focus(), 40);
-    }
+    if (!secret) setSecret(newSecret());
+    setTab('link');
+    window.setTimeout(() => input.current?.focus(), 40);
+  };
+
+  /* крестик возвращает общую ссылку: имя стираем, чтобы следующее приглашение
+     не унаследовало его молча */
+  const cancel = () => {
+    setNamed(false);
+    setName('');
+    setMade(null);
+    setSecret('');
   };
 
   /* имя поменяли после создания — это уже другое приглашение, секрет ему новый */
@@ -184,8 +190,18 @@ export default function ShareSheet({ event, dow, hide, onHide, onClose, copy, co
                       if (e.key === 'Enter') takeLink();
                     }}
                   />
-                  <button className="sw" onClick={flip} aria-label="Именное приглашение" aria-pressed>
-                    <i />
+                  {/* вместо тумблера — крестик и галочка: пока клавиатура открыта,
+                      «подтвердить» больше некуда нажать */}
+                  <button className="ic no" onClick={cancel} aria-label="Без имени">
+                    ✕
+                  </button>
+                  <button
+                    className="ic yes"
+                    onClick={takeLink}
+                    disabled={!clean}
+                    aria-label="Подтвердить имя"
+                  >
+                    ✓
                   </button>
                 </div>
               ) : (

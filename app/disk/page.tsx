@@ -171,10 +171,8 @@ export default function Page() {
           <button className="scrim" onClick={() => setOffAsk(null)} aria-label="Закрыть" />
           <div className="box">
             <b>Отключить {DISKS.find((x) => x.id === offAsk)?.title}?</b>
-            <p>
-              Новые кадры перестанут уезжать на этот диск. Уже загруженное останется там же — мы
-              ничего не удаляем.
-            </p>
+            <p>Новые кадры перестанут уезжать на этот диск.</p>
+            <p>Уже загруженное останется там же — мы ничего не удаляем.</p>
             <div className="acts">
               <button className="no" onClick={() => setOffAsk(null)}>
                 Оставить
